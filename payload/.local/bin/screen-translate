@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+
+def show(output, x, y, height, message):
+    result = subprocess.run(
+        ["qs", "ipc", "call", "shell", "showTranslation", output, x, y, height, message]
+    )
+    if result.returncode:
+        subprocess.run(["notify-send", "--", "Перевод с экрана", message])
+
+
+def translate(text):
+    query = urlencode({"client": "gtx", "sl": "auto", "tl": "ru", "dt": "t", "q": text})
+    with urlopen("https://translate.googleapis.com/translate_a/single?" + query, timeout=15) as response:
+        segments = json.load(response)[0]
+    return "".join(segment[0] for segment in segments if segment and segment[0]).strip()
+
+
+def select_and_translate():
+    subprocess.run(["qs", "ipc", "call", "shell", "hideTranslation"], capture_output=True)
+    selection = subprocess.run(
+        ["slurp", "-f", "%x,%y %wx%h|%o|%X|%Y|%H"],
+        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120
+    )
+    if selection.returncode or not selection.stdout.strip():
+        return
+    geometry, output, x, y, height = selection.stdout.strip().split("|")
+    if not shutil.which("tesseract"):
+        show(output, x, y, height, "Для распознавания текста установи tesseract и tesseract-data-eng.")
+        return
+
+    try:
+        image = subprocess.check_output(["grim", "-g", geometry, "-"], timeout=10)
+        text = subprocess.check_output(
+            ["tesseract", "stdin", "stdout", "-l", os.getenv("SCREEN_OCR_LANG", "eng"), "--psm", "11"],
+            input=image, stderr=subprocess.PIPE, timeout=20
+        ).decode().strip()
+    except (subprocess.SubprocessError, OSError):
+        show(output, x, y, height, "Не удалось распознать текст. Проверь Tesseract и языковые данные.")
+        return
+    if not text:
+        show(output, x, y, height, "В выделенной области текст не найден.")
+        return
+    try:
+        message = translate(text) or "Переводчик вернул пустой ответ."
+    except (OSError, ValueError, TypeError, IndexError):
+        message = "Не удалось получить перевод. Проверь подключение к интернету."
+    show(output, x, y, height, message)
+
+
+def main():
+    lock = Path(os.environ.get("XDG_RUNTIME_DIR", tempfile.gettempdir())) / f"screen-translate-{os.getuid()}.lock"
+    with lock.open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        try:
+            select_and_translate()
+        except subprocess.TimeoutExpired:
+            return
+
+
+if __name__ == "__main__":
+    main()

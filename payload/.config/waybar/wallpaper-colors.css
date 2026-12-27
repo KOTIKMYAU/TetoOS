@@ -1,0 +1,12 @@
+@define-color bar_base #140c0d;
+@define-color bar_surface #261d1e;
+@define-color bar_raised #312829;
+@define-color bar_title #5c3f43;
+@define-color bar_selected #72333f;
+@define-color bar_text #f0dedf;
+@define-color bar_dim #d7c1c3;
+@define-color bar_muted #9f8c8e;
+@define-color bar_border #524345;
+@define-color bar_accent #ffb2bd;
+@define-color bar_secondary #e5bdc1;
+@define-color bar_danger #ffb4ab;

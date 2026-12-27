@@ -1,0 +1,286 @@
+{
+    "layer": "top",
+    "position": "top",
+    "height": 42,
+    "margin-top": 9,
+    "margin-left": 10,
+    "margin-right": 10,
+    "spacing": 0,
+    "reload_style_on_change": true,
+    "modules-left": [
+        "custom/launcher",
+        "hyprland/workspaces",
+        "custom/pacman-direction",
+        "custom/divider",
+        "group/apps",
+        "custom/divider#launch",
+        "custom/files",
+        "custom/walls",
+        "custom/player"
+    ],
+    "modules-center": [
+        "clock",
+        "clock#date"
+    ],
+    "modules-right": [
+        "hyprland/language",
+        "network",
+        "pulseaudio#mic",
+        "pulseaudio",
+        "custom/divider#stats",
+        "cpu",
+        "memory",
+        "custom/clipboard",
+        "group/tools",
+        "custom/control-center",
+        "custom/session"
+    ],
+    "custom/launcher": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "qs ipc call shell panelToggle launcher",
+        "on-right-click": "qs ipc call shell panelToggle wallpaper"
+    },
+    "custom/pacman-direction": {
+        "exec": "@@ARCH_HOME@@/.local/bin/waybar-pacman-direction",
+        "format": "{text}",
+        "restart-interval": 2,
+        "hide-empty-text": true,
+        "tooltip": false
+    },
+    "hyprland/workspaces": {
+        "disable-scroll": false,
+        "all-outputs": true,
+        "format": "{id}",
+        "on-click": "activate",
+        "persistent-workspaces": {
+            "*": 5
+        }
+    },
+    "hyprland/window": {
+        "max-length": 15,
+        "separate-outputs": true,
+        "rewrite": {
+            "^$": "Рабочий стол",
+            "^(firefox|org.mozilla.firefox)$": "Mozilla Firefox",
+            "^kitty$": "Kitty",
+            "^google-chrome$": "Google Chrome",
+            "^org.telegram.desktop$": "Telegram",
+            "^jetbrains-pycharm.*$": "PyCharm",
+            "^discord$": "Discord",
+            "^steam$": "Steam",
+            "^thunar$": "Thunar",
+            "^teams-for-linux$": "Teams"
+        },
+        "format": "{class}",
+        "tooltip-format": "{title}",
+        "justify": "center",
+        "min-length": 15,
+        "align": 0.5
+    },
+    "wlr/taskbar": {
+        "all-outputs": true,
+        "format": "{icon}",
+        "icon-theme": [
+            "Adwaita",
+            "hicolor"
+        ],
+        "icon-size": 18,
+        "tooltip": true,
+        "tooltip-format": "{title}",
+        "markup": false,
+        "on-click": "activate",
+        "on-click-middle": "close",
+        "on-click-right": "close"
+    },
+    "clock": {
+        "timezone": "Europe/Moscow",
+        "locale": "ru_RU.UTF-8",
+        "format": "{:%H:%M}",
+        "format-alt": "{:%H:%M:%S}",
+        "tooltip-format": "<tt><small>{calendar}</small></tt>",
+        "on-click": "qs ipc call shell panelToggle calendar",
+        "calendar": {
+            "mode": "month",
+            "weeks-pos": "left",
+            "format": {
+                "months": "<b>{}</b>",
+                "days": "<b>{}</b>",
+                "weeks": "<b>Н{:%W}</b>",
+                "weekdays": "<b>{}</b>",
+                "today": "<b><u>{}</u></b>"
+            }
+        },
+        "tooltip": false,
+        "format-alt-click": "click-right"
+    },
+    "mpris": {
+        "format": " {title}",
+        "format-paused": " <i>{title}</i>",
+        "format-stopped": " Ничего не играет",
+        "max-length": 13,
+        "ellipsize": "end",
+        "tooltip-format": "{player} — {title}\n{artist}\n{album}",
+        "on-click": "qs ipc call shell panelToggle player",
+        "on-right-click": "qs ipc call shell media toggle",
+        "on-scroll-up": "qs ipc call shell media next",
+        "on-scroll-down": "qs ipc call shell media previous"
+    },
+    "custom/notifications": {
+        "format": "",
+        "tooltip": true,
+        "on-click": "qs ipc call shell panelToggle notifications",
+        "on-right-click": "qs ipc call shell dndToggle",
+        "tooltip-format": "Уведомления  ·  Наведи для доступа к трею"
+    },
+    "custom/clipboard": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "qs ipc call shell panelToggle clipboard"
+    },
+    "network": {
+        "format-wifi": " ",
+        "format-ethernet": " ",
+        "format-disconnected": " ",
+        "tooltip-format-wifi": "{essid}  ·  {signalStrength}%\n{ipaddr}",
+        "tooltip-format-ethernet": "Ethernet  ·  {ipaddr}\nПКМ — скорость и трафик",
+        "on-click": "qs ipc call shell panelToggle network",
+        "on-right-click": "qs ipc call shell panelToggle traffic",
+        "format-linked": " ",
+        "format": " ",
+        "on-click-middle": "qs ipc call shell panelToggle control-center"
+    },
+    "pulseaudio": {
+        "format": "{volume}%",
+        "format-muted": "0%",
+        "format-icons": {
+            "default": [
+                "",
+                "",
+                ""
+            ]
+        },
+        "tooltip-format": "Громкость: {volume}%",
+        "on-click": "qs ipc call shell panelToggle audio",
+        "on-right-click": "qs ipc call shell volume mute",
+        "on-scroll-up": "qs ipc call shell volume up",
+        "on-scroll-down": "qs ipc call shell volume down"
+    },
+    "custom/control-center": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "qs ipc call shell panelToggle control-center"
+    },
+    "custom/session": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "qs ipc call shell panelToggle session"
+    },
+    "tray": {
+        "icon-size": 16,
+        "spacing": 8
+    },
+    "fixed-center": true,
+    "group/apps": {
+        "orientation": "horizontal",
+        "drawer": {
+            "transition-duration": 140,
+            "reveal-delay": 240
+        },
+        "modules": [
+            "hyprland/window",
+            "wlr/taskbar"
+        ]
+    },
+    "group/tools": {
+        "orientation": "horizontal",
+        "drawer": {
+            "transition-duration": 180,
+            "reveal-delay": 430
+        },
+        "modules": [
+            "custom/notifications",
+            "tray",
+            "mpris"
+        ]
+    },
+    "custom/divider": {
+        "format": "│",
+        "tooltip": false
+    },
+    "custom/divider#stats": {
+        "format": "│",
+        "tooltip": false
+    },
+    "cpu": {
+        "interval": 2,
+        "format": "{usage}%",
+        "tooltip-format": "Процессор  ·  {usage}%",
+        "on-click": "qs ipc call shell panelToggle cpu",
+        "on-right-click": "kitty --title \"Диспетчер задач\" btop"
+    },
+    "memory": {
+        "interval": 3,
+        "format": "{used:.1f}G",
+        "tooltip-format": "ОЗУ  ·  {used:.1f} из {total:.1f} ГиБ",
+        "on-click": "qs ipc call shell panelToggle memory",
+        "on-right-click": "kitty --title \"Диспетчер задач\" btop"
+    },
+    "clock#date": {
+        "timezone": "Europe/Moscow",
+        "locale": "ru_RU.UTF-8",
+        "format": "•  {:%d.%m}",
+        "format-alt": "•  {:%d.%m.%Y}",
+        "tooltip-format": "<tt><small>{calendar}</small></tt>",
+        "on-click": "qs ipc call shell panelToggle calendar",
+        "calendar": {
+            "mode": "month",
+            "weeks-pos": "left",
+            "format": {
+                "months": "<b>{}</b>",
+                "days": "<b>{}</b>",
+                "weeks": "<b>Н{:%W}</b>",
+                "weekdays": "<b>{}</b>",
+                "today": "<b><u>{}</u></b>"
+            }
+        },
+        "tooltip": false,
+        "format-alt-click": "click-right"
+    },
+    "custom/files": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "thunar"
+    },
+    "custom/walls": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "qs ipc call shell panelToggle wallpaper"
+    },
+    "custom/player": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "qs ipc call shell panelToggle player",
+        "on-right-click": "qs ipc call shell media toggle"
+    },
+    "custom/divider#launch": {
+        "format": "│",
+        "tooltip": false
+    },
+    "hyprland/language": {
+        "format": "{shortDescription}",
+        "format-en": "EN",
+        "format-ru": "RU",
+        "on-click": "hyprctl switchxkblayout all next",
+        "tooltip-format": "{long}"
+    },
+    "pulseaudio#mic": {
+        "format": "{format_source}",
+        "format-muted": "{format_source}",
+        "format-source": "",
+        "format-source-muted": "",
+        "on-click": "qs ipc call shell panelToggle mic",
+        "on-right-click": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
+        "tooltip-format": "Микрофон  ·  {source_volume}%"
+    }
+}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Hyprland graphical session
+# Pull the graphical session target in as a dependency (the target itself
+# refuses manual starts) so portals and other session services come up.
+PartOf=graphical-session.target
+Wants=graphical-session.target
+Before=graphical-session.target
+ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
+
+[Service]
+Type=oneshot
+ExecStart=/bin/true
+RemainAfterExit=yes

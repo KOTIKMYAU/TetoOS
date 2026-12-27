@@ -1,0 +1,123 @@
+@import url("wallpaper-colors.css");
+* {
+    font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
+    font-weight: 700;
+    font-size: 15px;
+    min-height: 0;
+    border-radius: 0;
+    text-shadow: none;
+    box-shadow: none;
+}
+window#waybar { background: transparent; color: @bar_text; }
+.modules-left, .modules-center, .modules-right {
+    background-color: alpha(@bar_base,0.98);
+    border: 2px solid @bar_accent;
+    padding: 0 8px;
+}
+.modules-center { padding: 0 17px; }
+#clock { font-size: 17px; padding: 0 3px; }
+#custom-launcher, #custom-session, #network { font-size: 19px; padding: 0 10px; }
+#custom-launcher { color: @bar_accent; padding-right: 12px; }
+#custom-session { color: @bar_accent; }
+#network, #memory { color: @bar_secondary; }
+#clock.date, #cpu { color: @bar_accent; }
+#window { padding: 0 12px 0 7px; }
+#pulseaudio, #memory, #cpu { padding: 0 9px; }
+#custom-divider { color: @bar_muted; padding: 0 7px; font-weight: 400; }
+#workspaces, #taskbar { padding: 0; background: transparent; }
+#workspaces button, #taskbar button {
+    background: transparent;
+    border: 0;
+    padding: 0 3px;
+    margin: 4px 1px;
+    min-width: 24px;
+    color: @bar_text;
+    transition: background-color 140ms ease;
+}
+#workspaces button label { font-size: 16px; }
+#workspaces button.active, #workspaces button.active:hover {
+    background-color: @bar_selected;
+    color: transparent;
+}
+#workspaces button.active label { color: transparent; }
+#workspaces button.urgent { box-shadow: inset 0 -3px @bar_accent; }
+#taskbar button.active { box-shadow: inset 0 -2px @bar_secondary; }
+#custom-clipboard, #custom-notifications, #custom-control-center, #mpris, #tray { padding: 0 7px; color: @bar_secondary; }
+#mpris { font-size: 13px; }
+#pulseaudio.muted, #network.disconnected, #tray > .needs-attention { color: @bar_danger; }
+#workspaces button:hover, #taskbar button:hover, #custom-launcher:hover,
+#clock:hover, #pulseaudio:hover, #network:hover, #memory:hover, #cpu:hover,
+#custom-clipboard:hover, #custom-notifications:hover, #custom-control-center:hover, #mpris:hover {
+    background-color: @bar_raised;
+    color: @bar_text;
+}
+#custom-session:hover { background-color: @bar_accent; color: @bar_base; }
+tooltip, #tray menu { background: @bar_base; border: 1px solid @bar_accent; padding: 7px; }
+tooltip label, #tray menuitem { color: @bar_text; }
+#tray menuitem:hover { background: @bar_selected; }
+@import url("pacman-state.css");
+
+/* Symbolic icons follow the generated wallpaper palette. */
+#network, #custom-session, #cpu, #memory, #pulseaudio, #clock {
+    background-repeat: no-repeat;
+    background-position: 7px center;
+    background-size: 22px 22px;
+    padding-left: 35px;
+}
+#network, #custom-session {
+    background-position: center;
+    min-width: 38px;
+    padding: 0;
+}
+#network.disconnected { color: @bar_danger; }
+#clock.date { background-image: none; padding: 0 3px 0 6px; }
+#network { background-image: -gtk-recolor(url("assets/net-symbolic.svg")); }
+#network.disconnected { background-image: -gtk-recolor(url("assets/offline-symbolic.svg")); }
+#cpu { background-image: -gtk-recolor(url("assets/cpu-symbolic.svg")); }
+#memory { background-image: -gtk-recolor(url("assets/ram-symbolic.svg")); }
+#pulseaudio { background-image: -gtk-recolor(url("assets/volume-symbolic.svg")); }
+#pulseaudio.muted { background-image: -gtk-recolor(url("assets/mute-symbolic.svg")); }
+
+#clock:not(.date) { background-image: -gtk-recolor(url("assets/time-symbolic.svg")); }
+
+/* Equal resting widths. Drawers expand only on hover. */
+.modules-left, .modules-right { min-width: 610px; padding: 0 10px; }
+.modules-left, .modules-center, .modules-right { background-color: @bar_base; }
+#workspaces button { min-width: 32px; padding: 0 5px; }
+#custom-launcher { min-width: 32px; padding: 0 10px; }
+#window { padding: 0 12px; font-size: 16px; }
+#custom-divider { padding: 0 9px; }
+#custom-notifications, #custom-control-center { min-width: 25px; padding: 0 6px; font-size: 16px; }
+#custom-session {
+    background-image: none;
+    color: @bar_accent;
+    font-family: "JetBrainsMono Nerd Font";
+    font-weight: normal;
+    font-size: 21px;
+    min-width: 35px;
+    padding: 0 0 0 3px;
+}
+#custom-session:hover { color: @bar_base; background-color: @bar_accent; }
+
+#custom-files, #custom-walls, #custom-player, #language, #pulseaudio.mic {
+    min-width: 36px;
+    padding: 0 2px;
+    color: @bar_secondary;
+    font-size: 16px;
+    background-image: none;
+}
+#language { color: @bar_accent; font-size: 14px; }
+#pulseaudio.mic.source-muted { color: @bar_danger; }
+#custom-files:hover, #custom-walls:hover, #custom-player:hover, #language:hover, #pulseaudio.mic:hover {
+    color: @bar_text;
+    background-color: @bar_raised;
+}
+#workspaces button { min-width: 28px; padding: 0 4px; }
+#custom-clipboard { min-width: 30px; }
+#memory { min-width: 56px; }
+#cpu { min-width: 42px; }
+#pulseaudio:not(.mic) { min-width: 40px; }
+
+#window { min-width: 153px; }
+#language { min-width: 44px; }
+#custom-notifications, #custom-control-center { min-width: 32px; }

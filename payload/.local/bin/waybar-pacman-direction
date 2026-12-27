@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Keep the active Waybar workspace Pac-Man facing the direction of travel.
+
+Waybar's native hyprland/workspaces module keeps the clickable dots. This
+helper only rewrites a tiny CSS file with the left- or right-facing Pac-Man
+image. Waybar reloads that imported CSS automatically.
+"""
+
+import json
+import os
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+BAR_DIR = Path("@@ARCH_HOME@@/.config/waybar")
+CSS_FILE = BAR_DIR / "pacman-state.css"
+RIGHT_IMAGE = (BAR_DIR / "assets" / "pacman-right.png").as_uri()
+LEFT_IMAGE = (BAR_DIR / "assets" / "pacman-left.png").as_uri()
+STATE_FILE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "waybar-pacman-direction"
+
+
+def active_workspace_id():
+    try:
+        raw = subprocess.check_output(
+            ["hyprctl", "activeworkspace", "-j"], text=True, timeout=1
+        )
+        return int(json.loads(raw)["id"])
+    except Exception:
+        return None
+
+
+def write_css(direction):
+    image = RIGHT_IMAGE if direction == "right" else LEFT_IMAGE
+    css = f'''#workspaces button.active,
+#workspaces button.active:hover {{
+    background-image: url("{image}");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 20px 20px;
+    color: transparent;
+    text-shadow: none;
+}}
+'''
+    if not CSS_FILE.exists() or CSS_FILE.read_text(encoding="utf-8") != css:
+        # Waybar's watcher reloads on a completed write to the imported file.
+        CSS_FILE.write_text(css, encoding="utf-8")
+
+
+def workspace_from_event(line):
+    """Read the workspace ID separately from its displayed name."""
+    try:
+        return int(line.split(">>", 1)[1].split(",", 1)[0])
+    except (IndexError, ValueError):
+        return None
+
+
+def main():
+    last = active_workspace_id()
+
+    direction = "right"
+    try:
+        saved = STATE_FILE.read_text(encoding="utf-8").strip()
+        if saved in ("left", "right"):
+            direction = saved
+    except Exception:
+        pass
+
+    write_css(direction)
+    print("", flush=True)
+
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    socket_path = (
+        Path(runtime) / "hypr" / signature / ".socket2.sock"
+        if runtime and signature
+        else None
+    )
+
+    while True:
+        if socket_path is None or not socket_path.exists():
+            time.sleep(1)
+            continue
+
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+                sock.connect(str(socket_path))
+                last = active_workspace_id() or last
+                stream = sock.makefile("r", encoding="utf-8", errors="replace")
+                for line in stream:
+                    line = line.strip()
+                    if not line.startswith(("workspacev2>>", "focusedmonv2>>")):
+                        continue
+
+                    new = (workspace_from_event(line) if line.startswith("workspacev2>>")
+                           else active_workspace_id())
+                    if new is None:
+                        new = active_workspace_id()
+                    if new is None or new < 0 or new == last:
+                        continue
+
+                    if last is not None:
+                        direction = "right" if new > last else "left"
+                    last = new
+
+                    try:
+                        STATE_FILE.write_text(direction, encoding="utf-8")
+                    except Exception:
+                        pass
+
+                    write_css(direction)
+                    print("", flush=True)
+        except Exception:
+            time.sleep(1)
+
+
+if __name__ == "__main__":
+    main()

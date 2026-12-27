@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Диспетчер задач
+Comment=Загрузка процессора и оперативной памяти по процессам
+Keywords=ОЗУ;Память;Оперативка;Процессы;Монитор;RAM;CPU;Task Manager;btop;
+Icon=/usr/share/icons/breeze/apps/48/utilities-system-monitor.svg
+Exec=/usr/bin/kitty --title "Диспетчер задач" /usr/bin/btop
+Terminal=false
+Categories=System;Monitor;

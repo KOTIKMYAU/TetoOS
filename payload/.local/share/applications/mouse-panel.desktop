@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Параметры
+Comment=Настройки системы, сети, звука, экрана и мыши
+Keywords=Настройки;Мышь и курсор;Сеть;Wi-Fi;Bluetooth;Звук;Экран;Уведомления;Settings;
+Exec=/usr/bin/qs ipc call shell panelToggle settings
+Icon=/usr/share/icons/breeze/apps/48/systemsettings.svg
+Categories=Settings;DesktopSettings;

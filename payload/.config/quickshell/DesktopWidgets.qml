@@ -1,0 +1,203 @@
+import "."
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+
+Item {
+    id: root
+
+    property var api
+    required property var widgetPreferences
+
+    function onDesktop(key) {
+        return widgetPreferences[key]
+    }
+
+    Component { id: weatherCard; DesktopWeatherCard {} }
+    Component { id: mediaCard; DesktopMediaCard {} }
+    Component {
+        id: clockCard
+        DesktopClockToggles { showQuickActions: false }
+    }
+    Component {
+        id: actionsCard
+        DesktopClockToggles { api: root.api; showClock: false }
+    }
+
+    readonly property var widgets: [
+        { key: "weather", title: "Погода", icon: "\uf0c2", body: weatherCard },
+        { key: "media", title: "Плеер", icon: "\uf001", body: mediaCard },
+        { key: "clock", title: "Часы и дата", icon: "\uf017", body: clockCard },
+        { key: "quickActions", title: "Быстрые действия", icon: "\uf1de", body: actionsCard }
+    ]
+
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            id: panel
+            required property var modelData
+            screen: modelData
+            visible: root.widgets.some(w => root.onDesktop(w.key))
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusiveZone: -1
+            color: "transparent"
+            WlrLayershell.namespace: "quickshell-desktop-widgets"
+            WlrLayershell.layer: WlrLayer.Bottom
+            mask: Region {
+                Region { item: weather }
+                Region { item: media }
+                Region { item: clockSlot }
+                Region { item: actions }
+            }
+
+            Item {
+                id: desk
+                anchors.fill: parent
+                readonly property var slotsList: [weather, media, clockSlot, actions]
+                readonly property var layouts: JSON.parse(root.widgetPreferences.widgetLayout || "{}")
+                readonly property var positions: layouts[panel.modelData.name] || ({})
+                property var moving: null
+                property var target: null
+                property real dragX: 0
+                property real dragY: 0
+                property point offset
+                property point origin
+
+                readonly property int gap: 10
+                readonly property int snapRange: 14
+                property int guideX: -1
+                property int guideY: -1
+                Rectangle {
+                    visible: desk.moving !== null && desk.guideX >= 0
+                    x: desk.guideX; y: 52; width: 1; height: parent.height-52
+                    color: Theme.accent; opacity: 0.8; z: 3
+                }
+                Rectangle {
+                    visible: desk.moving !== null && desk.guideY >= 0
+                    x: 0; y: desk.guideY; width: parent.width; height: 1
+                    color: Theme.accent; opacity: 0.8; z: 3
+                }
+                function limitX(s,x) { return Math.round(Math.max(0,Math.min(width-s.width,x))) }
+                function limitY(s,y) { return Math.round(Math.max(0,Math.min(height-s.height,Math.max(52,y)))) }
+                function begin(s,p) {
+                    origin=Qt.point(s.x,s.y)
+                    offset=Qt.point(p.x-s.x,p.y-s.y)
+                    dragX=s.x
+                    dragY=s.y
+                    guideX=guideY=-1
+                    moving=s
+                }
+                onMovingChanged: if (!moving) target=null
+                function move(p) {
+                    if (!moving) return
+                    target=slotsList.find(s => s!==moving && s.active &&
+                        p.x>=s.x && p.x<s.x+s.width && p.y>=s.y && p.y<s.y+s.height) || null
+                    const a=moving
+                    const x=limitX(a,p.x-offset.x), y=limitY(a,p.y-offset.y)
+                    let dx=snapRange+1, dy=snapRange+1
+                    dragX=x
+                    dragY=y
+                    guideX=guideY=-1
+                    if (target) return
+                    function alignX(value,line) {
+                        const d=Math.abs(value-x)
+                        if (d<dx && limitX(a,value)===value) {
+                            dx=d; dragX=value; guideX=line
+                        }
+                    }
+                    function alignY(value,line) {
+                        const d=Math.abs(value-y)
+                        if (d<dy && limitY(a,value)===value) {
+                            dy=d; dragY=value; guideY=line
+                        }
+                    }
+                    for (const r of slotsList) {
+                        if (r===a || !r.active) continue
+                        const right=r.x+r.width, bottom=r.y+r.height
+                        alignX(r.x,r.x)
+                        alignX(right-a.width,right)
+                        alignY(r.y,r.y)
+                        alignY(bottom-a.height,bottom)
+                        if (y+a.height>=r.y-snapRange && y<=bottom+snapRange) {
+                            alignX(right+gap,right+gap)
+                            alignX(r.x-gap-a.width,r.x-gap)
+                        }
+                        if (x+a.width>=r.x-snapRange && x<=right+snapRange) {
+                            alignY(bottom+gap,bottom+gap)
+                            alignY(r.y-gap-a.height,r.y-gap)
+                        }
+                    }
+                }
+                function drop(p) {
+                    if (!moving) return
+                    if (Math.hypot(p.x-offset.x-origin.x,p.y-offset.y-origin.y)<3) {
+                        moving=null
+                        return
+                    }
+                    move(p)
+                    const a=moving, b=target
+                    const next=Object.assign({},positions)
+                    const placed=[]
+                    function place(s,x,y) {
+                        // Prefer the nearest free position if different card sizes collide.
+                        const xs=[x,0,width-s.width], ys=[y,52,height-s.height]
+                        for (const r of placed) {
+                            xs.push(r.x+r.w+gap,r.x-s.width-gap)
+                            ys.push(r.y+r.h+gap,r.y-s.height-gap)
+                        }
+                        let best=Infinity, pos={x:limitX(s,x),y:limitY(s,y)}
+                        for (const xx of xs) for (const yy of ys) {
+                            const u=limitX(s,xx), v=limitY(s,yy)
+                            const cost=(u-x)**2+(v-y)**2
+                            if (cost>=best || placed.some(r => u<r.x+r.w && u+s.width>r.x &&
+                                v<r.y+r.h && v+s.height>r.y)) continue
+                            best=cost
+                            pos={x:u,y:v}
+                        }
+                        next[s.info.key]=pos
+                        placed.push({x:pos.x,y:pos.y,w:s.width,h:s.height})
+                    }
+                    if (b) {
+                        const ax=b.x+b.width>width-30 ? b.x+b.width-a.width : b.x
+                        const bx=origin.x+a.width>width-30 ? origin.x+a.width-b.width : origin.x
+                        if (origin.y<b.y) {
+                            place(b,bx,origin.y)
+                            place(a,ax,b.y)
+                        } else {
+                            place(a,ax,b.y)
+                            place(b,bx,origin.y)
+                        }
+                    }
+                    for (const s of slotsList)
+                        if (s.active && s!==a && s!==b) place(s,s.x,s.y)
+                    if (!b) place(a,dragX,dragY)
+                    const all=Object.assign({},layouts)
+                    all[panel.modelData.name]=next
+                    root.widgetPreferences.widgetLayout=JSON.stringify(all)
+                    moving=null
+                    root.widgetPreferences.sync()
+                }
+                DesktopWidgetSlot {
+                    id: weather
+                    board: desk; info: root.widgets[0]; shown: root.onDesktop(info.key)
+                    initialX: 18; initialY: 64
+                }
+                DesktopWidgetSlot {
+                    id: media
+                    board: desk; info: root.widgets[1]; shown: root.onDesktop(info.key)
+                    initialX: 18; initialY: 64+(weather.active ? weather.height+10 : 0)
+                }
+                DesktopWidgetSlot {
+                    id: clockSlot
+                    board: desk; info: root.widgets[2]; shown: root.onDesktop(info.key)
+                    initialX: desk.width-width-18; initialY: 64
+                }
+                DesktopWidgetSlot {
+                    id: actions
+                    board: desk; info: root.widgets[3]; shown: root.onDesktop(info.key)
+                    initialX: desk.width-width-18; initialY: 64+(clockSlot.active ? clockSlot.height+10 : 0)
+                }
+            }
+        }
+    }
+}

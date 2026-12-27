@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Toggle the active workspace between tiled and floating canvas.
+# Restore focus after the layout change without panning the canvas.
+set -u
+
+root="${XDG_DATA_HOME:-$HOME/.local/share}/infinite-canvas"
+toggle="$root/scripts/floating_tile_toggle.py"
+focus="$root/scripts/focus_window.py"
+
+addr="$(hyprctl activewindow -j 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("address", ""))' 2>/dev/null || true)"
+
+python3 "$toggle" || exit $?
+
+if [ -n "$addr" ]; then
+    python3 "$focus" "$addr" --no-pan >/dev/null 2>&1 || true
+fi

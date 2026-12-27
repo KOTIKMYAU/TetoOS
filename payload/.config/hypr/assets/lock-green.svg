@@ -1,0 +1,206 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fafadb"/>
+      <stop offset="0.30" stop-color="#f1f5c9"/>
+      <stop offset="0.55" stop-color="#e2eeb7"/>
+      <stop offset="0.78" stop-color="#d2e5a5"/>
+      <stop offset="1" stop-color="#c4de99"/>
+    </linearGradient>
+
+    <radialGradient id="sun" cx="0.27" cy="0.0" r="0.66">
+      <stop offset="0" stop-color="#fffdf0" stop-opacity="0.95"/>
+      <stop offset="0.5" stop-color="#fffbe4" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#fffbe4" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d7e7ba"/>
+      <stop offset="1" stop-color="#c1dba1"/>
+    </linearGradient>
+
+    <linearGradient id="ridge2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bcd9a0"/>
+      <stop offset="1" stop-color="#a3ca90"/>
+    </linearGradient>
+
+    <linearGradient id="ridge3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9dc98d"/>
+      <stop offset="1" stop-color="#7bb47d"/>
+    </linearGradient>
+
+    <linearGradient id="ridge4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#74ae79"/>
+      <stop offset="1" stop-color="#589b70"/>
+    </linearGradient>
+
+    <linearGradient id="ridge5" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4f906b"/>
+      <stop offset="1" stop-color="#3a805f"/>
+    </linearGradient>
+
+    <linearGradient id="leftHill" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#398865"/>
+      <stop offset="0.55" stop-color="#287455"/>
+      <stop offset="1" stop-color="#195c45"/>
+    </linearGradient>
+
+    <linearGradient id="rightHill" x1="0.3" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2e7b5a"/>
+      <stop offset="0.6" stop-color="#20684e"/>
+      <stop offset="1" stop-color="#114a38"/>
+    </linearGradient>
+
+    <linearGradient id="valley" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8ec38b"/>
+      <stop offset="0.45" stop-color="#6cab78"/>
+      <stop offset="1" stop-color="#4a8f66"/>
+    </linearGradient>
+
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6f8da" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#f3f6d4" stop-opacity="0.72"/>
+      <stop offset="1" stop-color="#eef3cb" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="blur14" x="-10%" y="-20%" width="120%" height="150%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="blur7" x="-10%" y="-20%" width="120%" height="150%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <filter id="blur4" x="-10%" y="-20%" width="120%" height="150%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+    <filter id="blur2" x="-10%" y="-20%" width="120%" height="150%">
+      <feGaussianBlur stdDeviation="2"/>
+    </filter>
+    <filter id="blur40" x="-30%" y="-80%" width="160%" height="260%">
+      <feGaussianBlur stdDeviation="40"/>
+    </filter>
+
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncA type="table" tableValues="0 0.045"/>
+      </feComponentTransfer>
+    </filter>
+  </defs>
+
+  <rect width="2560" height="1440" fill="url(#sky)"/>
+  <rect width="2560" height="1440" fill="url(#sun)"/>
+
+  <!-- farthest ridge -->
+  <path d="M0 655
+           C 130 610, 260 540, 410 505
+           C 540 475, 620 425, 740 402
+           C 845 382, 930 330, 1040 338
+           C 1150 346, 1215 420, 1330 444
+           C 1450 469, 1560 438, 1670 423
+           C 1790 407, 1870 442, 1980 467
+           C 2095 493, 2195 466, 2300 478
+           C 2410 490, 2490 502, 2560 498
+           L 2560 980 L 0 980 Z"
+        fill="url(#far)" filter="url(#blur14)" opacity="0.95"/>
+
+  <!-- second ridge -->
+  <path d="M0 785
+           C 150 735, 300 674, 460 648
+           C 610 624, 730 646, 850 625
+           C 960 606, 1040 558, 1160 563
+           C 1285 568, 1370 628, 1500 644
+           C 1625 659, 1730 620, 1850 612
+           C 1975 604, 2070 646, 2185 675
+           C 2290 702, 2450 700, 2560 692
+           L 2560 1050 L 0 1050 Z"
+        fill="url(#ridge2)" filter="url(#blur7)" opacity="0.96"/>
+
+  <!-- third ridge -->
+  <path d="M0 910
+           C 140 868, 280 800, 430 775
+           C 570 752, 690 775, 810 762
+           C 945 748, 1050 700, 1180 710
+           C 1310 720, 1410 785, 1540 800
+           C 1660 814, 1780 780, 1900 775
+           C 2030 770, 2130 820, 2250 845
+           C 2350 866, 2480 862, 2560 855
+           L 2560 1140 L 0 1140 Z"
+        fill="url(#ridge3)" filter="url(#blur4)" opacity="0.97"/>
+
+  <!-- fourth ridge -->
+  <path d="M0 1050
+           C 130 1005, 270 940, 420 918
+           C 560 897, 675 918, 800 910
+           C 935 902, 1050 862, 1180 868
+           C 1310 874, 1410 930, 1540 942
+           C 1670 954, 1790 925, 1910 918
+           C 2040 910, 2160 955, 2290 982
+           C 2390 1002, 2490 1000, 2560 996
+           L 2560 1230 L 0 1230 Z"
+        fill="url(#ridge4)" filter="url(#blur2)" opacity="0.98"/>
+
+  <!-- fifth ridge -->
+  <path d="M0 1180
+           C 170 1120, 330 1070, 500 1062
+           C 660 1054, 800 1085, 950 1092
+           C 1100 1099, 1210 1068, 1360 1068
+           C 1510 1068, 1660 1100, 1800 1112
+           C 1930 1123, 2040 1098, 2160 1102
+           C 2290 1106, 2450 1145, 2560 1165
+           L 2560 1320 L 0 1320 Z"
+        fill="url(#ridge5)" filter="url(#blur2)" opacity="0.85"/>
+
+  <!-- valley floor -->
+  <path d="M0 1300
+           C 240 1205, 470 1138, 700 1148
+           C 930 1158, 1090 1210, 1280 1220
+           C 1470 1230, 1630 1195, 1820 1175
+           C 2010 1155, 2200 1165, 2380 1205
+           C 2470 1225, 2530 1255, 2560 1270
+           L 2560 1440 L 0 1440 Z"
+        fill="url(#valley)"/>
+
+  <!-- valley mist -->
+  <ellipse cx="1280" cy="1195" rx="1230" ry="165" fill="url(#mist)" opacity="0.62" filter="url(#blur40)"/>
+
+  <!-- left foreground hill -->
+  <path d="M0 1440 L 0 1160
+           C 120 1110, 240 1052, 400 1038
+           C 555 1024, 680 1046, 790 1080
+           C 920 1120, 1000 1188, 1062 1262
+           C 1104 1313, 1128 1378, 1134 1440 Z"
+        fill="url(#leftHill)"/>
+
+  <!-- front-left darker slope -->
+  <path d="M0 1440 L 0 1258
+           C 140 1206, 300 1160, 460 1168
+           C 620 1176, 760 1225, 868 1298
+           C 918 1332, 952 1384, 966 1440 Z"
+        fill="#1a5a43" opacity="0.92"/>
+
+  <!-- light along the left crest -->
+  <path d="M0 1160
+           C 120 1110, 240 1052, 400 1038
+           C 555 1024, 680 1046, 790 1080
+           C 820 1090, 848 1103, 874 1117
+           C 720 1078, 560 1070, 400 1088
+           C 260 1104, 110 1150, 0 1200 Z"
+        fill="#5aa37a" opacity="0.32" filter="url(#blur7)"/>
+
+  <!-- right foreground hill -->
+  <path d="M2560 1440 L 2560 1088
+           C 2452 1066, 2340 1070, 2222 1094
+           C 2060 1128, 1928 1180, 1810 1246
+           C 1710 1302, 1640 1372, 1618 1440 Z"
+        fill="url(#rightHill)"/>
+
+  <!-- front-right darker slope -->
+  <path d="M2560 1440 L 2560 1188
+           C 2470 1170, 2370 1178, 2262 1204
+           C 2110 1242, 1978 1300, 1878 1366
+           C 1846 1388, 1822 1416, 1814 1440 Z"
+        fill="#104835" opacity="0.9"/>
+
+  <rect width="2560" height="1440" filter="url(#grain)"/>
+</svg>

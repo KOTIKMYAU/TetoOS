@@ -1,0 +1,158 @@
+#!/usr/bin/python3
+import re, struct, subprocess, os
+from pathlib import Path
+home=Path.home()
+cfg=Path(os.getenv('XDG_CONFIG_HOME',home/'.config'))
+state=cfg/'hypr/mouse-panel.conf'
+themes={}
+for root in [home/'.icons',home/'.local/share/icons',Path('/usr/local/share/icons'),Path('/usr/share/icons')]:
+    for file in root.glob('*/cursors/left_ptr'):
+        name=file.parents[1].name
+        if file.is_file() and re.fullmatch(r'[\w. +()-]+',name):
+            themes.setdefault(name,file)
+
+def cursor_image(path,size):
+    from PIL import Image
+    data=path.read_bytes()
+    if data[:4]!=b'Xcur': raise ValueError()
+    start,_,n=struct.unpack_from('<III',data,4)
+    _,pos=min((abs(s-size),p) for t,s,p in struct.iter_unpack('<III',data[start:start+12*n]) if t==0xfffd0002)
+    header,_,_,_,w,h=struct.unpack_from('<6I',data,pos)
+    if not (0<w<=1024 and 0<h<=1024): raise ValueError()
+    im=Image.frombytes('RGBa',(w,h),data[pos+header:pos+header+w*h*4],'raw','BGRa').convert('RGBA')
+    im.thumbnail((size,size),Image.Resampling.LANCZOS)
+    return im
+
+def icon(path,size):
+    im=cursor_image(path,size)
+    return GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(im.tobytes()),GdkPixbuf.Colorspace.RGB,True,8,*im.size,im.width*4)
+
+def write(path,data):
+    temp=path.with_name(path.name+'.mouse-tmp')
+    temp.write_text(data)
+    temp.replace(path)
+
+def apply(name,size,speed,accel,scroll):
+    command=f'hl.config({{input={{sensitivity={speed},accel_profile="{accel}",natural_scroll={scroll}}}}})'
+    errors=[]
+    for args in [('eval',command),('setcursor',name,str(size))]:
+        try:
+            r=subprocess.run(['hyprctl',*args],capture_output=True,text=True,timeout=3)
+            if r.returncode or 'socket' in (r.stdout+r.stderr).lower(): errors.append('hyprctl')
+        except (OSError,subprocess.TimeoutExpired): errors.append('hyprctl')
+    write(state,f'{name}\n{size}\n{speed}\n{accel}\n{scroll}\n')
+    for version in ('3','4'):
+        path=cfg/f'gtk-{version}.0/settings.ini'
+        if path.exists():
+            data=path.read_text()
+            for key,val in [('theme-name',name),('size',size)]:
+                k='gtk-cursor-'+key
+                line=f'{k}={val}'
+                if re.search('(?m)^'+k+' *=',data):
+                    data=re.sub('(?m)^'+k+' *=.*',line,data)
+                else: data=data.replace('[Settings]','[Settings]\n'+line,1)
+            write(path,data)
+    for k,v in [('theme',name),('size',str(size))]:
+        try:
+            if subprocess.run(['gsettings','set','org.gnome.desktop.interface','cursor-'+k,v],timeout=2).returncode: errors.append('GTK')
+        except (OSError,subprocess.TimeoutExpired): errors.append('GTK')
+    return 'Сохранено. Перезайди в сеанс для применения.' if errors else 'Готово. Для некоторых приложений нужен перезапуск.'
+
+def activate(app):
+    if app.get_windows():
+        app.get_windows()[0].close()
+        return
+    css=Gtk.CssProvider()
+    css.load_from_data(b"""
+    window, list, row, viewport {background:#171923;color:#edf0fa}
+    label {color:#edf0fa;font-size:14px}
+    #title {font-size:23px;font-weight:bold}
+    #hint {color:#abb1c9;font-size:12px}
+    row {padding:7px 12px;border-radius:10px}
+    row:hover, #preview {background:#262a39;border-radius:12px}
+    row:selected {background:#443b70}
+    button {background:#313549;color:white;border:0;border-radius:9px;padding:8px 14px}
+    button:hover {background:#464c66}
+    #save, highlight, switch:checked {background:#7256d9}
+    #save:hover {background:#886be8}
+    """)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,800)
+    win=Gtk.ApplicationWindow(application=app,title='Мышь и курсор')
+    win.set_default_size(710,490)
+    win.connect('key-press-event',lambda w,e: w.close() if e.keyval==Gdk.KEY_Escape else False)
+    def box(vertical=False,gap=12): return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=gap)
+    def label(s,id=''): return Gtk.Label(label=s,xalign=0,name=id)
+    outer=box(True,16); outer.set_border_width(22); win.add(outer)
+    top=box(); outer.add(top); top.add(label('Мышь и курсор','title')); top.pack_end(label('Win + H   ·   Esc','hint'),False,False,0)
+    body=box(False,22); outer.pack_start(body,True,True,0)
+    left=box(True); body.add(left)
+    search=Gtk.SearchEntry(placeholder_text='Найти тему…'); left.add(search)
+    area=Gtk.ScrolledWindow(); area.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    area.set_size_request(292,260); left.pack_start(area,True,True,0)
+    items=Gtk.ListBox(); area.add(items)
+    right=box(True,10); body.pack_start(right,True,True,0)
+    preview=box(False,18); preview.set_name('preview'); preview.set_size_request(-1,94)
+    preview.set_halign(Gtk.Align.FILL); right.add(preview)
+    images=[Gtk.Image() for _ in range(3)]
+    for img in images: preview.pack_start(img,True,True,0)
+    def slider(title,a,b,step):
+        right.add(label(title))
+        s=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,a,b,step)
+        s.set_value_pos(Gtk.PositionType.RIGHT); right.add(s); return s
+    size=slider('Размер курсора',16,72,2)
+    speed=slider('Чувствительность',-1,1,.05); speed.set_digits(2)
+    def switch(title):
+        line=box(); right.add(line); line.add(label(title)); sw=Gtk.Switch(); line.pack_end(sw,False,False,0); return sw
+    accel=switch('Ускорение указателя'); scroll=switch('Обратная прокрутка')
+    foot=box(); outer.add(foot); msg=label('','hint'); msg.set_line_wrap(True); msg.set_max_width_chars(40); foot.pack_start(msg,True,True,0)
+    reset=Gtk.Button(label='Сбросить'); save=Gtk.Button(label='Применить',name='save'); foot.add(reset); foot.add(save)
+    rows={}
+    for name,file in sorted(themes.items()):
+        try: pix=icon(file,32)
+        except (ValueError,OSError,struct.error): continue
+        row=Gtk.ListBoxRow(); row.theme=name; rows[name]=row
+        line=box(); line.add(Gtk.Image.new_from_pixbuf(pix)); line.add(label(name)); row.add(line); items.add(row)
+    def refresh(*args):
+        row=items.get_selected_row()
+        save.set_sensitive(bool(row and row.get_child_visible()))
+        if not row:
+            for img in images: img.clear()
+            return
+        for img,key in zip(images,['left_ptr','hand2','xterm']):
+            img.clear()
+            try: img.set_from_pixbuf(icon(themes[row.theme].with_name(key),int(size.get_value())))
+            except (ValueError,OSError,struct.error): pass
+    items.set_filter_func(lambda row:search.get_text().lower() in row.theme.lower())
+    def find(*args):
+        items.invalidate_filter()
+        items.select_row(next((r for r in rows.values() if r.get_child_visible()),None))
+        refresh()
+    search.connect('changed',find)
+    size.connect('value-changed',refresh); items.connect('row-selected',refresh)
+    def load(values):
+        name,n,v,a,s=values
+        size.set_value(float(n)); speed.set_value(float(v)); accel.set_active(a=='adaptive'); scroll.set_active(s=='true')
+        items.select_row(rows.get(name) or rows['Adwaita']); refresh()
+        GLib.idle_add(lambda: items.get_selected_row() and items.get_selected_row().grab_focus() and False)
+    def defaults(*args):
+        search.set_text(''); items.invalidate_filter(); load(['Adwaita',24,0,'adaptive','false'])
+    def submit(*args):
+        try: msg.set_text(apply(items.get_selected_row().theme,int(size.get_value()),round(speed.get_value(),2),'adaptive' if accel.get_active() else 'flat',str(scroll.get_active()).lower()))
+        except OSError as e: msg.set_text(str(e))
+    save.connect('clicked',submit); reset.connect('clicked',defaults)
+    win.show_all()
+    load(state.read_text().splitlines() if state.exists() else ['Bibata-Modern-Amber-Right',32,0,'adaptive','false'])
+    if os.getenv('MOUSE_PANEL_TEST'):
+        print(len(rows),items.get_selected_row().theme,save.get_sensitive(),flush=True)
+        GLib.timeout_add(300,win.close)
+
+if __name__=='__main__':
+    if not os.getenv('MOUSE_PANEL_TEST') and subprocess.run(['qs','ipc','call','shell','panelToggle','settings']).returncode == 0:
+        raise SystemExit(0)
+    import gi
+    gi.require_version('Gtk','3.0')
+    from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
+    from PIL import Image
+    app=Gtk.Application(application_id='local.hypr.MousePanel')
+    app.connect('activate',activate)
+    app.run()

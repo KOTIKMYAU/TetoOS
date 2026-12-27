@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Toggle screen recording with wf-recorder.
+#   screen-record toggle            full screen
+#   screen-record toggle -s         full screen with audio
+#   screen-record toggle -r         select a region
+#   screen-record toggle -r -s      region with audio
+set -euo pipefail
+
+dir="${XDG_VIDEOS_DIR:-$HOME/Videos}/Recordings"
+mkdir -p "$dir"
+pidfile="${XDG_RUNTIME_DIR:-/tmp}/screen-record.pid"
+
+notify() {
+    noctalia msg notification-show "Screen recording" "$1" >/dev/null 2>&1 \
+        || notify-send "Screen recording" "$1" 2>/dev/null \
+        || true
+}
+
+if [[ -f "$pidfile" ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+    kill -INT "$(cat "$pidfile")" 2>/dev/null || true
+    rm -f "$pidfile"
+    notify "Recording stopped"
+    exit 0
+fi
+
+mode=full
+sound=0
+for arg in "$@"; do
+    case "$arg" in
+        -r|--region) mode=region ;;
+        -s|--sound)  sound=1 ;;
+    esac
+done
+
+out="$dir/$(date +%Y%m%d_%H%M%S).mp4"
+args=(-f "$out" --codec libx264 --pixel-format yuv420p)
+
+if [[ "$mode" == region ]]; then
+    geom=$(slurp) || exit 0
+    args+=(-g "$geom")
+fi
+
+[[ $sound -eq 1 ]] && args+=(--audio)
+
+wf-recorder "${args[@]}" >/dev/null 2>&1 &
+echo $! > "$pidfile"
+notify "Recording to $out"

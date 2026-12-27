@@ -1,0 +1,7 @@
+*.so
+__pycache__/
+payload/Pictures/Wallpapers/*
+!payload/Pictures/Wallpapers/ddg_1776100398681680966.jpg
+!payload/Pictures/Wallpapers/Live/
+payload/Pictures/Wallpapers/Live/*
+!payload/Pictures/Wallpapers/Live/Kasane Teto — All Out Attack (@datcravat).gif
