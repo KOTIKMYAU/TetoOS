@@ -25,7 +25,11 @@ def sample():
         for p in ps.process_iter():
             try:
                 with p.oneshot():
-                    rows.append([p.name(),p.memory_info().rss,round(p.cpu_percent(),1),p.pid])
+                    name=p.name()
+                    if name=="exe":
+                        try: name=os.path.basename(p.exe()) or name
+                        except ps.Error: pass
+                    rows.append([name,p.memory_info().rss,round(p.cpu_percent(),1),p.pid])
             except (ps.Error,OSError):
                 continue
         yield dict(cpu=ps.cpu_percent(),cores=ps.cpu_count(),ram=ram.total-ram.available,total=ram.total,

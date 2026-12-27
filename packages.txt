@@ -50,3 +50,6 @@ python-evdev
 xorg-xwayland
 polkit
 hyprpicker
+gtk3
+python-gobject
+python-cairo

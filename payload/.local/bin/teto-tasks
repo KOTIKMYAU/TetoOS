@@ -1,0 +1,288 @@
+#!/usr/bin/python3
+import os, signal, time, re
+from pathlib import Path
+from collections import deque
+import pwd, functools
+import psutil as ps
+import gi
+gi.require_version("Gtk","3.0")
+from gi.repository import Gtk, Gdk, GLib, Gio
+
+HOME=Path.home()
+PROTECTED={'systemd','Hyprland','quickshell','qs','waybar','hyprlock','dbus-broker','dbus-daemon','teto-tasks'}
+STATES={'running':'Работает','sleeping':'Ожидание','idle':'Простой','stopped':'Остановлен',
+        'disk-sleep':'Ввод-вывод','zombie':'Завершён','dead':'Завершён'}
+@functools.lru_cache(maxsize=256)
+def username(uid):
+    try: return pwd.getpwuid(uid).pw_name
+    except KeyError: return str(uid)
+
+def name_of(p):
+    name=p.name()
+    if name=='exe' or len(name)>=15:
+        try:
+            path=Path(p.exe()).name
+            if name=='exe' or path.startswith(name): return path or name
+        except ps.Error: pass
+    return name
+
+def allowed(p,birth):
+    return (p.pid not in (1,os.getpid()) and p.create_time()==birth and
+            p.uids().effective==os.getuid() and p.uids().real==os.getuid()
+            and p.name() not in PROTECTED and p.status() not in ('zombie','dead'))
+
+def send(pid,birth,force):
+    # Pin this specific process, even if the numeric PID is subsequently recycled.
+    fd=os.pidfd_open(pid)
+    try:
+        if not allowed(ps.Process(pid),birth):
+            raise PermissionError("Процесс изменился или защищён")
+        signal.pidfd_send_signal(fd,signal.SIGKILL if force else signal.SIGTERM)
+    finally:
+        os.close(fd)
+
+def style():
+    palette=dict(base='#17141b',surface='#261f29',raised='#352b39',text='#f3e7ed',
+                 accent='#ffb2bd',dim='#ccbdca',border='#504452',selected='#684259',danger='#ffb4ab')
+    try:
+        colors=(HOME/'.config/waybar/wallpaper-colors.css').read_text()
+        palette.update(re.findall(r'@define-color bar_(\w+) (#[0-9a-fA-F]{6});',colors))
+    except OSError: pass
+    css=''.join(f'@define-color t{k} {v};\n' for k,v in palette.items())+"""
+    window, .view, treeview {background:@tbase;color:@ttext;font: 10.5pt sans-serif;}
+    label {color:@ttext;} .title {font-size:17pt;font-weight:bold;}
+    .muted {color:@tdim;font-size:10pt;} .metric {font-size:15pt;font-weight:bold;}
+    .panel, entry, button {background:@tsurface;color:@ttext;border:1px solid @tborder;
+        border-radius:10px;padding:8px 13px;box-shadow:none;text-shadow:none;}
+    button:hover, button:checked, treeview:hover {background:@traised;}
+    button:disabled {opacity:0.45;} button.end label {color:@tdanger;}
+    button.end {background:alpha(@tdanger,0.09);border-color:alpha(@tdanger,0.35);}
+    button.end:hover {background:alpha(@tdanger,0.18);}
+    treeview { -GtkTreeView-vertical-separator:10; }
+    treeview header button {border-radius:0;border-width:0 0 1px;padding:8px 5px;}
+    treeview header label {color:@tdim;} treeview:selected {background:@tselected;color:@ttext;}
+    entry:focus {border-color:@taccent;} .plot {color:@taccent;}
+    """
+    provider=Gtk.CssProvider()
+    provider.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,650)
+
+def box(vertical=False,spacing=10):
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=spacing)
+def add(parent,w,expand=False,cls=None):
+    if cls: w.get_style_context().add_class(cls)
+    parent.pack_start(w,expand,True,0)
+    return w
+def label(parent,text='',cls=None,expand=False):
+    return add(parent,Gtk.Label(label=text,xalign=0),expand,cls)
+
+class Metric:
+    def __init__(self,parent,title):
+        card=add(parent,box(),True,'panel')
+        labels=add(card,box(True,3),True)
+        label(labels,title,'muted')
+        self.value=label(labels,'','metric')
+        self.data=deque(maxlen=50)
+        self.plot=add(card,Gtk.DrawingArea(),False,'plot')
+        self.plot.set_size_request(76,38)
+        self.plot.connect('draw',self.draw)
+    def set(self,text,v):
+        self.value.set_text(text)
+        self.data.append(min(1,max(0,v)))
+        self.plot.queue_draw()
+    def draw(self,w,cr):
+        c=w.get_style_context().get_color(Gtk.StateFlags.NORMAL)
+        cr.set_source_rgba(c.red,c.green,c.blue,1)
+        cr.set_line_width(2)
+        for i,v in enumerate(self.data):
+            cr.line_to(w.get_allocated_width()*(50-len(self.data)+i)/49,36-v*33)
+        cr.stroke()
+
+class Tasks(Gtk.ApplicationWindow):
+    def __init__(self,app):
+        super().__init__(application=app,title='Диспетчер задач')
+        self.set_default_size(1100,735)
+        self.set_icon_name('utilities-system-monitor')
+        self.set_position(Gtk.WindowPosition.CENTER)
+        root=box(True,13)
+        root.set_border_width(18)
+        self.add(root)
+        top=add(root,box())
+        label(top,'Диспетчер задач','title')
+        self.count=label(top,'','muted',True)
+        self.pause=add(top,Gtk.ToggleButton(label='Пауза'))
+        self.pause.connect('toggled',self.paused)
+        cards=add(root,box())
+        cards.set_homogeneous(True)
+        self.cpu,self.ram,self.swap=[Metric(cards,t) for t in ('Процессор','Память · ГиБ','Подкачка · ГиБ')]
+        tools=add(root,box())
+        self.search=add(tools,Gtk.SearchEntry(placeholder_text='Поиск по имени, PID или пользователю'),True)
+        self.mine=add(tools,Gtk.ToggleButton(label='Мои процессы'))
+        self.model=Gtk.ListStore(str,int,float,float,str,str,float,bool)
+        self.filtered=self.model.filter_new()
+        self.filtered.set_visible_func(self.matches)
+        self.search.connect('search-changed',lambda *_: self.filtered.refilter())
+        self.mine.connect('toggled',lambda *_: self.filtered.refilter())
+        self.view=Gtk.TreeView(model=self.filtered,enable_search=False)
+        self.rows={}
+        for i,(title,width) in enumerate(zip(['Процесс','PID','ЦП, %','ОЗУ, МиБ','Пользователь','Состояние'],[210,72,80,105,125,125])):
+            cell=Gtk.CellRendererText(xpad=9,ellipsize=3,xalign=1 if i in (1,2,3) else 0)
+            col=Gtk.TreeViewColumn(title,cell)
+            if i in (2,3):
+                col.set_cell_data_func(cell,lambda c,r,m,it,n:r.set_property('text',f'{m[it][n]:.1f}'),i)
+            else: col.add_attribute(cell,'text',i)
+            col.set_min_width(width)
+            col.set_resizable(True)
+            col.set_expand(i==0)
+            col.set_sort_column_id(i)
+            col.set_clickable(True)
+            col.connect('clicked',self.sort,i)
+            self.view.append_column(col)
+        self.sort_index=3
+        self.desc=True
+        self.order()
+        sc=add(root,Gtk.ScrolledWindow(),True)
+        sc.add(self.view)
+        sc.set_min_content_height(145)
+        self.selection=self.view.get_selection()
+        self.selection.connect('changed',self.details)
+        foot=add(root,box(False,8))
+        info=add(foot,box(True,4),True)
+        self.identity=label(info)
+        self.path=label(info,'','muted')
+        for w in (self.identity,self.path):
+            w.set_ellipsize(2)
+            w.set_max_width_chars(40)
+            w.set_selectable(True)
+        self.end=add(foot,Gtk.Button(label='Завершить'))
+        self.kill=add(foot,Gtk.Button(label='Принудительно'),False,'end')
+        self.end.connect('clicked',self.confirm,False)
+        self.kill.connect('clicked',self.confirm,True)
+        self.connect('key-press-event',self.key)
+        self.details()
+        self.refresh()
+        self.timer=GLib.timeout_add_seconds(1,self.refresh)
+        self.connect('destroy',lambda *_: GLib.source_remove(self.timer))
+        self.show_all()
+    def key(self,w,e):
+        if e.state & Gdk.ModifierType.CONTROL_MASK and e.keyval in (Gdk.KEY_f,Gdk.KEY_Cyrillic_a):
+            self.search.grab_focus()
+            return True
+        if e.keyval==Gdk.KEY_Escape:
+            if self.search.get_text(): self.search.set_text('')
+            else: self.close()
+            return True
+        if e.keyval==Gdk.KEY_Delete and self.view.has_focus() and self.end.get_sensitive():
+            self.confirm(None,False)
+            return True
+        return False
+    def paused(self,b):
+        b.set_label('Продолжить' if b.get_active() else 'Пауза')
+        if not b.get_active(): self.refresh()
+    def matches(self,m,it,*_):
+        r=m[it]
+        q=self.search.get_text().strip().casefold()
+        return (not self.mine.get_active() or r[7]) and (not q or q in f'{r[0]} {r[1]} {r[4]}'.casefold())
+    def sort(self,col,i):
+        self.desc=not self.desc if self.sort_index==i else i in (2,3)
+        self.sort_index=i
+        self.order()
+    def order(self):
+        direction=Gtk.SortType.DESCENDING if self.desc else Gtk.SortType.ASCENDING
+        self.model.set_sort_column_id(self.sort_index,direction)
+        for i,col in enumerate(self.view.get_columns()):
+            col.set_sort_indicator(i==self.sort_index)
+            col.set_sort_order(direction)
+    def selected(self):
+        m,it=self.selection.get_selected()
+        if it is not None:
+            r=m[it]
+            return r[1],r[6],r[0]
+    def details(self,*_):
+        row=self.selected()
+        ok=False
+        title='Выбери процесс в таблице'
+        path='Память указана по RSS. 100% ЦП соответствует одному ядру.'
+        if row:
+            pid,birth,name=row
+            title=f'{name}   ·   PID {pid}'
+            path='Путь недоступен'
+            try:
+                p=ps.Process(pid)
+                ok=allowed(p,birth)
+                if p.create_time()==birth:
+                    title+=f'   ·   Родитель {p.ppid()}   ·   Запуск {time.strftime("%H:%M:%S",time.localtime(birth))}'
+                    path=p.exe() or path
+            except (ps.Error,OSError): pass
+            if not ok: title+='   ·   Только просмотр'
+        self.identity.set_text(title)
+        self.path.set_text(path)
+        self.path.set_tooltip_text(path)
+        self.end.set_sensitive(ok)
+        self.kill.set_sensitive(ok)
+    def confirm(self,button,force):
+        row=self.selected()
+        if not row: return
+        pid,birth,name=row
+        action='Завершить принудительно' if force else 'Завершить'
+        dlg=Gtk.MessageDialog(transient_for=self,modal=True,message_type=Gtk.MessageType.WARNING,
+                              text=f'{action} «{name}» (PID {pid})?')
+        dlg.format_secondary_text(('Программа не успеет сохранить изменения.' if force else
+                                   'Несохранённые данные могут быть потеряны.')+'\n'+self.path.get_text())
+        dlg.add_button('Отмена',Gtk.ResponseType.CANCEL)
+        dlg.add_button(action,Gtk.ResponseType.ACCEPT)
+        dlg.set_default_response(Gtk.ResponseType.CANCEL)
+        answer=dlg.run()
+        dlg.destroy()
+        if answer!=Gtk.ResponseType.ACCEPT: return
+        try: send(pid,birth,force)
+        except (ps.Error,OSError) as exc:
+            err=Gtk.MessageDialog(transient_for=self,modal=True,buttons=Gtk.ButtonsType.CLOSE,
+                                  message_type=Gtk.MessageType.ERROR,text='Не удалось завершить процесс')
+            err.format_secondary_text(str(exc))
+            err.run()
+            err.destroy()
+        self.refresh(once=True)
+    def refresh(self,once=False):
+        if self.pause.get_active() and not once: return True
+        cpu=ps.cpu_percent()
+        self.cpu.set(f'{cpu:.0f}%',cpu/100)
+        for card,mem in ((self.ram,ps.virtual_memory()),(self.swap,ps.swap_memory())):
+            used=mem.total-mem.available if card is self.ram else mem.used
+            card.set(f'{used/2**30:.1f} / {mem.total/2**30:.1f}',mem.percent/100)
+        seen=set()
+        for p in ps.process_iter():
+            try:
+                with p.oneshot():
+                    pid=p.pid
+                    start=p.create_time()
+                    key=(pid,start)
+                    state=p.status()
+                    row=[name_of(p),pid,p.cpu_percent(),p.memory_info().rss/2**20,username(p.uids().effective),
+                         STATES.get(state,state),start,p.uids().effective==os.getuid()]
+            except (ps.Error,OSError,ValueError): continue
+            seen.add(key)
+            if key not in self.rows:
+                self.rows[key]=(self.model.append(row),row)
+            else:
+                it,old=self.rows[key]
+                if row!=old:
+                    self.model.set(it,list(range(8)),row)
+                    self.rows[key]=(it,row)
+        for k in self.rows.keys()-seen:
+            self.model.remove(self.rows.pop(k)[0])
+        self.count.set_text(f'{len(seen)} процессов')
+        return True
+
+def launch(app):
+    if not app.get_active_window():
+        style()
+        Tasks(app)
+    app.get_active_window().present()
+
+if __name__=='__main__':
+    GLib.set_prgname('teto-tasks')
+    GLib.set_application_name('Диспетчер задач')
+    app=Gtk.Application(application_id='io.tetoos.Tasks',flags=Gio.ApplicationFlags.FLAGS_NONE)
+    app.connect('activate',launch)
+    app.run(None)

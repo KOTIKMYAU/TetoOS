@@ -44,7 +44,7 @@ local descriptions = {
     kbToggleWindowFloating   = "Windows: Toggle floating",
     kbCloseWindow            = "Windows: Close window",
     kbSpecialWs              = "Workspaces: Toggle special workspace",
-    kbSystemMonitorWs        = "Workspaces: Toggle system monitor workspace",
+    kbSystemMonitorWs        = "Диспетчер задач",
     kbMusicWs                = "Workspaces: Toggle music workspace",
     kbTodoWs                 = "Workspaces: Toggle todo workspace",
     kbTerminal               = "Applications: Open terminal",
@@ -208,7 +208,7 @@ bind_variable("kbCloseWindow", hl.dsp.window.close())
 
 -- Special workspace toggles
 bind_variable("kbSpecialWs", fn.toggle("specialws"))
-bind_variable("kbSystemMonitorWs", fn.toggle("sysmon"))
+bind_variable("kbSystemMonitorWs", hl.dsp.exec_cmd("gtk-launch local-task-manager"))
 bind_variable("kbTodoWs", fn.toggle("todo"))
 
 -- Apps

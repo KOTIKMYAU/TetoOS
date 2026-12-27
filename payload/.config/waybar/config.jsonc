@@ -217,14 +217,14 @@
         "format": "{usage}%",
         "tooltip-format": "Процессор  ·  {usage}%",
         "on-click": "qs ipc call shell panelToggle cpu",
-        "on-right-click": "kitty --title \"Диспетчер задач\" btop"
+        "on-right-click": "gtk-launch local-task-manager"
     },
     "memory": {
         "interval": 3,
         "format": "{used:.1f}G",
         "tooltip-format": "ОЗУ  ·  {used:.1f} из {total:.1f} ГиБ",
         "on-click": "qs ipc call shell panelToggle memory",
-        "on-right-click": "kitty --title \"Диспетчер задач\" btop"
+        "on-right-click": "gtk-launch local-task-manager"
     },
     "clock#date": {
         "timezone": "Europe/Moscow",

@@ -115,7 +115,7 @@ PanelWindow {
                         onClicked: {
                             win.close()
                             if (win.net) win.openNetwork()
-                            else Quickshell.execDetached(["kitty","--title","Диспетчер задач","btop"])
+                            else Quickshell.execDetached(["gtk-launch","local-task-manager"])
                         }
                     }
                 }
