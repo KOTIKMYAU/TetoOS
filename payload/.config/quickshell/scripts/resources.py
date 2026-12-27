@@ -1,3 +1,4 @@
+import os
 import json, time, shutil
 import psutil as ps
 
@@ -28,7 +29,7 @@ def sample():
                     name=p.name()
                     if name=="exe":
                         try: name=os.path.basename(p.exe()) or name
-                        except ps.Error: pass
+                        except (ps.Error, OSError): pass
                     rows.append([name,p.memory_info().rss,round(p.cpu_percent(),1),p.pid])
             except (ps.Error,OSError):
                 continue
