@@ -25,7 +25,7 @@ if sys.argv[1]=='prepare':
         if not (stage/image).is_file(): raise SystemExit(f'Нет обоев: {image}')
     sys.exit(0)
 if sys.argv[1]!='apply': raise SystemExit(2)
-backup=Path(tempfile.mkdtemp(prefix='ArchDesk-backup-',dir=home))
+backup=Path(tempfile.mkdtemp(prefix='TetoOS-backup-',dir=home))
 print('Резервная копия:',backup,flush=True)
 changes=[]
 for src,dst,rel in files:

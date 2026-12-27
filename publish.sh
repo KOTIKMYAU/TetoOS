@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 gh auth status --hostname github.com >/dev/null 2>&1 || gh auth login --hostname github.com --web --git-protocol https
 owner=$(gh api user --jq .login)
-repo="$owner/ArchDesk"
+repo="$owner/TetoOS"
 url="https://github.com/$repo.git"
 if git remote get-url origin >/dev/null 2>&1; then
  [[ $(git remote get-url origin) == "$url" ]] || { echo 'Проверь origin'; exit 1; }
