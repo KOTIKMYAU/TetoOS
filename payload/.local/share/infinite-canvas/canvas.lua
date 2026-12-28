@@ -54,6 +54,7 @@ end
 
 -- Plugins
 local cz = sec("canvaszoom")
+local native_input = pick(gen.native_input, true)
 load_plugin("canvaszoom", {
     step           = pick(cz.step, 1.12),
     min            = pick(cz.min, 0.2),
@@ -62,7 +63,7 @@ load_plugin("canvaszoom", {
     tiled_speed    = pick(cz.tiled_speed, 9.0),
     pan_stiffness  = pick(cz.pan_stiffness, 140.0),
     pan_damping    = pick(cz.pan_damping, 16.0),
-    eat_wheel      = pick(cz.eat_wheel, true) and zoom_mods ~= nil,
+    eat_wheel      = not native_input and pick(cz.eat_wheel, true) and zoom_mods ~= nil,
     wheel_mods     = plain(zoom_mods or "SUPER"),
     pan_smooth     = pick(cz.pan_smooth, true),
     toggle_handoff = pick(cz.toggle_handoff, true),
@@ -142,6 +143,44 @@ if pick(gen.all_floating, true) then
 end
 if pick(gen.hide_default_wallpaper, true) then
     hl.config({ misc = { force_default_wallpaper = 0, disable_hyprland_logo = true } })
+end
+
+-- Hyprland owns pointer input, no raw input permissions required.
+if native_input and zoom_mods then
+    local speed = math.max(0.25, math.min(3, pick(cz.wheel_speed, 1.0)))
+    for direction, step in pairs({ mouse_down = -speed, mouse_up = speed }) do
+        hl.bind(combo(zoom_mods) .. " + " .. direction,
+            hl.dsp.exec_cmd("bash " .. q(SCRIPTS .. "/canvas-wheel.sh") .. " " .. tostring(step)),
+            { description = "Canvas zoom " .. direction, non_consuming = not pick(cz.eat_wheel, true) })
+    end
+end
+
+local middle = mods("pan_middle", "SUPER")
+if native_input and middle then
+    local previous, timer, ticks
+    local speed = pick(sec("canvas").pan_speed, 1.6)
+    if sec("canvas").invert_pan then speed = -speed end
+    local function stop()
+        previous = nil
+        if timer then timer:set_enabled(false) end
+    end
+    local function move()
+        ticks = ticks + 1
+        local pos = hl.get_cursor_pos()
+        if not previous or not pos or ticks > 1800 then return stop() end
+        local x, y = pos.x - previous.x, pos.y - previous.y
+        previous = pos
+        if x ~= 0 or y ~= 0 then
+            hl.exec_cmd(string.format("hyprctl canvaszoom pan %.3f %.3f screen", x*speed, y*speed))
+        end
+    end
+    local button = combo(middle) .. " + mouse:274"
+    hl.bind(button, function()
+        previous, ticks = hl.get_cursor_pos(), 0
+        if not timer then timer = hl.timer(move, { timeout = 16, type = "repeat" }) end
+        timer:set_enabled(true)
+    end)
+    hl.bind(button, stop, { release = true })
 end
 
 -- Binds

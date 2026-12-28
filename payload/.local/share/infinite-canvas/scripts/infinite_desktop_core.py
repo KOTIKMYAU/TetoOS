@@ -27,6 +27,7 @@ MOD_KEYS = {KEY_LEFTMETA: "SUPER", KEY_RIGHTMETA: "SUPER", KEY_LEFTALT: "ALT", K
 # Gesture id -> (config key, button); mods come from the config "gestures" section, false disables
 GESTURE_KEYS = {"pan": ("pan_middle", BTN_MIDDLE), "zoom": ("zoom", None), "touch": ("touch", None),
                 "win_drag": ("drag", BTN_LEFT), "win_resize": ("resize", BTN_RIGHT)}
+native_input = canvas_config.flag("general", "native_input", True)
 gestures = {}
 _gest_seen = None
 
@@ -38,7 +39,7 @@ def load_gestures():
     _gest_seen = sec
     out = {}
     for gid, (key, button) in GESTURE_KEYS.items():
-        mods = sec.get(key)
+        mods = None if native_input and gid in ("zoom", "pan") else sec.get(key)
         ms = frozenset(m.upper() for m in mods.replace("+", " ").split()) if isinstance(mods, str) else None
         out[gid] = (ms, button) if ms else None
     gestures = out
@@ -457,7 +458,11 @@ if canvas_config.flag("general", "auto_layout", True):
     import auto_layout_mode
     threading.Thread(target=auto_layout_mode.main, daemon=True).start()
 threading.Thread(target=monitor_window_drag, daemon=True).start()
-threading.Thread(target=touch_receiver, daemon=True).start()
+# touchcanvas handles pan directly when the daemon cannot read modifiers.
+if not native_input and list_devices():
+    threading.Thread(target=touch_receiver, daemon=True).start()
+elif os.path.exists(TOUCH_SOCK):
+    os.unlink(TOUCH_SOCK)
 WindowMagnet(drag_active, _magnet_wakes[0]).start()
 ResizeMagnet(lambda: g_button("win_resize"), _magnet_wakes[1]).start()
 print("Infinite canvas running", flush=True)

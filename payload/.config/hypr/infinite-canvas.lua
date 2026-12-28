@@ -2,6 +2,7 @@
 return {
     -- Window rules and binds added by the Hyprland glue
     general = {
+        native_input = true,  -- use Hyprland for wheel and pan without evdev access (restart session after changing)
         all_floating = false, -- new windows use the regular Hyprland layout by default
         auto_layout = true,  -- new windows tile on workspaces where most windows are tiled
         mouse_binds = false,  -- add the window drag/resize mouse binds from `gestures` (false if you bind them yourself)
