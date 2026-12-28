@@ -32,15 +32,15 @@ def write(path,data):
     temp.write_text(data)
     temp.replace(path)
 
-def apply(name,size,speed,accel,scroll):
-    command=f'hl.config({{input={{sensitivity={speed},accel_profile="{accel}",natural_scroll={scroll}}}}})'
+def apply(name,size,speed,accel,scroll,left_handed='false'):
+    command=f'hl.config({{input={{sensitivity={speed},accel_profile="{accel}",natural_scroll={scroll},left_handed={left_handed}}}}})'
     errors=[]
     for args in [('eval',command),('setcursor',name,str(size))]:
         try:
             r=subprocess.run(['hyprctl',*args],capture_output=True,text=True,timeout=3)
             if r.returncode or 'socket' in (r.stdout+r.stderr).lower(): errors.append('hyprctl')
         except (OSError,subprocess.TimeoutExpired): errors.append('hyprctl')
-    write(state,f'{name}\n{size}\n{speed}\n{accel}\n{scroll}\n')
+    write(state,f'{name}\n{size}\n{speed}\n{accel}\n{scroll}\n{left_handed}\n')
     for version in ('3','4'):
         path=cfg/f'gtk-{version}.0/settings.ini'
         if path.exists():
@@ -104,6 +104,7 @@ def activate(app):
     def switch(title):
         line=box(); right.add(line); line.add(label(title)); sw=Gtk.Switch(); line.pack_end(sw,False,False,0); return sw
     accel=switch('Ускорение указателя'); scroll=switch('Обратная прокрутка')
+    swap=switch('Основная кнопка — правая')
     foot=box(); outer.add(foot); msg=label('','hint'); msg.set_line_wrap(True); msg.set_max_width_chars(40); foot.pack_start(msg,True,True,0)
     reset=Gtk.Button(label='Сбросить'); save=Gtk.Button(label='Применить',name='save'); foot.add(reset); foot.add(save)
     rows={}
@@ -130,14 +131,15 @@ def activate(app):
     search.connect('changed',find)
     size.connect('value-changed',refresh); items.connect('row-selected',refresh)
     def load(values):
-        name,n,v,a,s=values
+        name,n,v,a,s=values[:5]
+        swap.set_active(values[5:6]==["true"])
         size.set_value(float(n)); speed.set_value(float(v)); accel.set_active(a=='adaptive'); scroll.set_active(s=='true')
         items.select_row(rows.get(name) or rows['Adwaita']); refresh()
         GLib.idle_add(lambda: items.get_selected_row() and items.get_selected_row().grab_focus() and False)
     def defaults(*args):
         search.set_text(''); items.invalidate_filter(); load(['Adwaita',24,0,'adaptive','false'])
     def submit(*args):
-        try: msg.set_text(apply(items.get_selected_row().theme,int(size.get_value()),round(speed.get_value(),2),'adaptive' if accel.get_active() else 'flat',str(scroll.get_active()).lower()))
+        try: msg.set_text(apply(items.get_selected_row().theme,int(size.get_value()),round(speed.get_value(),2),'adaptive' if accel.get_active() else 'flat',str(scroll.get_active()).lower(),str(swap.get_active()).lower()))
         except OSError as e: msg.set_text(str(e))
     save.connect('clicked',submit); reset.connect('clicked',defaults)
     win.show_all()

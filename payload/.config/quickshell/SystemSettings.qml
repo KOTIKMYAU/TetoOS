@@ -18,7 +18,7 @@ PanelWindow {
     readonly property var names: ["Сеть", "Bluetooth", "Звук", "Экран", "Мышь и курсор", "Уведомления", "Главная"]
     readonly property var keys: ["net","bt","audio","screen","mouse","alerts"]
     readonly property var icons: ["󰤨","󰂯","󰕾","󰍹","󰍽","󰂚","󰋜"]
-    readonly property var hints: ["Wi-Fi, Ethernet и сохранённые подключения","Поиск и подключение устройств","Громкость, микрофон и микшер","Яркость, мониторы и обои","Чувствительность, прокрутка и указатель","Режим «Не беспокоить»",""]
+    readonly property var hints: ["Wi-Fi, Ethernet и сохранённые подключения","Поиск и подключение устройств","Громкость, микрофон и микшер","Яркость, мониторы и обои","Кнопки мыши, чувствительность и прокрутка","Режим «Не беспокоить»",""]
     property int page: 6
     property real reveal: 0
     NumberAnimation { id: enter; target: win; property: "reveal"; from: 0; to: 1; duration: 230; easing.type: Easing.OutCubic }
@@ -78,6 +78,7 @@ PanelWindow {
                     speed.value=Number(v[2])
                     accel.checked=v[3]==="adaptive"
                     natural.checked=v[4]==="true"
+                    buttons.rightPrimary=v[5]==="true"
                     win.mouseError=""
                     if (win.page===4) win.notice=result.msg || ""
                 } catch(e) { win.mouseError="Не удалось загрузить параметры мыши. "+e.message }
@@ -325,7 +326,7 @@ PanelWindow {
                             GridView {
                                 id: themeBox
                                 width: parent.width
-                                height: Math.max(84,Math.min(252,Math.ceil(count/Math.max(1,Math.round((width-12)/cellWidth)))*cellHeight,scroll.height-380))
+                                height: Math.max(84,Math.min(252,Math.ceil(count/Math.max(1,Math.round((width-12)/cellWidth)))*cellHeight,scroll.height-430))
                                 clip: true
                                 model: win.cursorThemes
                                 cellWidth: (width-12)/Math.max(1,Math.floor((width-12)/245))
@@ -372,7 +373,27 @@ PanelWindow {
                             }
                         }
                         SettingsSection {
-                            heading: "Движение и прокрутка"; glyph: "󰍽"
+                            heading: "Кнопки, движение и прокрутка"; glyph: "󰍽"
+                            Row {
+                                id: buttons
+                                property bool rightPrimary: false
+                                width: parent.width; spacing: 8
+                                SettingsLabel {
+                                    text: "Основная кнопка мыши"
+                                    width: parent.width*0.52; height: 42
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                SettingsAction {
+                                    width: (parent.width*0.48-16)/2
+                                    text: "Левая"; selected: !buttons.rightPrimary
+                                    onClicked: buttons.rightPrimary=false
+                                }
+                                SettingsAction {
+                                    width: (parent.width*0.48-16)/2
+                                    text: "Правая"; selected: buttons.rightPrimary
+                                    onClicked: buttons.rightPrimary=true
+                                }
+                            }
                             Row {
                                 width: parent.width; spacing: 20
                                 Column {
@@ -388,7 +409,7 @@ PanelWindow {
                             }
                             SettingsToggle { id: accel; text: "Ускорение указателя" }
                             SettingsToggle { id: natural; text: "Естественная прокрутка" }
-                            SettingsAction { enabled: win.page===4 ? !mouseWorker.running : !worker.running;  text: "Применить"; selected: true; onClicked: win.request([win.cursorThemes[themeBox.currentIndex],String(size.value),speed.value.toFixed(2),accel.checked?"adaptive":"flat",String(natural.checked)]) }
+                            SettingsAction { enabled: win.page===4 ? !mouseWorker.running : !worker.running;  text: "Применить"; selected: true; onClicked: win.request([win.cursorThemes[themeBox.currentIndex],String(size.value),speed.value.toFixed(2),accel.checked?"adaptive":"flat",String(natural.checked),String(buttons.rightPrimary)]) }
                         }
                     }
                     Column {

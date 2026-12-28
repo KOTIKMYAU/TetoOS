@@ -54,9 +54,14 @@ try:
     if args:
         if page=='mouse':
             m=runpy.run_path(str(Path.home()/'.local/bin/mouse-panel'))
-            theme,size,speed,profile,scroll=args
+            if len(args)==5:
+                previous=m['state'].read_text().splitlines()
+                args.append('true' if previous[5:6]==['true'] else 'false')
+            theme,size,speed,profile,scroll,left_handed=args
+            if left_handed not in ('true','false'):
+                raise ValueError('Выбери основную кнопку мыши')
             if theme not in m['themes'] or profile not in ('adaptive','flat') or scroll not in ('true','false') or not (8<=int(size)<=128 and -1<=float(speed)<=1): raise ValueError('Проверь параметры мыши')
-            msg=m['apply'](theme,int(size),float(speed),profile,scroll)
+            msg=m['apply'](theme,int(size),float(speed),profile,scroll,left_handed)
         elif page=='net' and args[0]=='join':
             run('nmcli','-w','25','--ask','device','wifi','connect',args[1],password=sys.stdin.readline())
         elif page=='bt' and args[0]=='scan':

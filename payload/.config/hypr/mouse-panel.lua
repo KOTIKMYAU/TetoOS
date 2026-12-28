@@ -7,9 +7,10 @@ if not f then return end
 local theme, size, speed, profile, scroll = f:read("l","n","n")
 f:read("l")
 profile, scroll = f:read("l","l")
+local left_handed = f:read("l") == "true"
 f:close()
 if not (theme and size and speed and (profile == "adaptive" or profile == "flat")) then return end
-hl.config({input = {sensitivity = speed, accel_profile = profile, natural_scroll = scroll == "true"}})
+hl.config({input = {sensitivity = speed, accel_profile = profile, natural_scroll = scroll == "true", left_handed = left_handed}})
 hl.env("XCURSOR_THEME", theme)
 hl.env("XCURSOR_SIZE", tostring(size))
 hl.on("hyprland.start", function()
