@@ -419,6 +419,10 @@ PanelWindow {
                     Column {
                         id: appList
                         property string expanded: ""
+                        function choose(role, desktopId) {
+                            win.request([role, desktopId])
+                            expanded = ""
+                        }
                         readonly property var symbols: ({terminal:"",browser:"",files:"",editor:"",mail:"",pdf:"",images:"",video:"",audio:""})
                         visible: win.page===6
                         width: parent.width
@@ -474,10 +478,7 @@ PanelWindow {
                                         selected: category.modelData.active===modelData.id
                                         text: (selected ? "✓   " : "     ")+modelData.name
                                         enabled: !worker.running
-                                        onClicked: {
-                                            appList.expanded=""
-                                            win.request([category.modelData.key,modelData.id])
-                                        }
+                                        onClicked: appList.choose(category.modelData.key, modelData.id)
                                     }
                                 }
                             }
