@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nano (Kitty)
+Exec=/usr/bin/kitty /usr/bin/nano -- %f
+Terminal=false
+Icon=utilities-terminal
+Categories=Utility;TextEditor;
+MimeType=text/plain;application/x-zerosize;application/x-empty;text/x-ini;

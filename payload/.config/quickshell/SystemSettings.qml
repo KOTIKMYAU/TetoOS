@@ -15,15 +15,16 @@ PanelWindow {
     focusable: true
     visible: false
     color: "transparent"
-    readonly property var names: ["Сеть", "Bluetooth", "Звук", "Экран", "Мышь и курсор", "Уведомления", "Главная"]
-    readonly property var keys: ["net","bt","audio","screen","mouse","alerts"]
-    readonly property var icons: ["󰤨","󰂯","󰕾","󰍹","󰍽","󰂚","󰋜"]
-    readonly property var hints: ["Wi-Fi, Ethernet и сохранённые подключения","Поиск и подключение устройств","Громкость, микрофон и микшер","Яркость, мониторы и обои","Кнопки мыши, чувствительность и прокрутка","Режим «Не беспокоить»",""]
-    property int page: 6
+    readonly property var names: ["Сеть", "Bluetooth", "Звук", "Экран", "Мышь и курсор", "Уведомления", "Приложения", "Главная"]
+    readonly property var keys: ["net","bt","audio","screen","mouse","alerts","defaults"]
+    readonly property var icons: ["󰤨","󰂯","󰕾","󰍹","󰍽","󰂚","󰀻","󰋜"]
+    readonly property var hints: ["Wi-Fi, Ethernet и сохранённые подключения","Поиск и подключение устройств","Громкость, микрофон и микшер","Яркость, мониторы и обои","Кнопки мыши, чувствительность и прокрутка","Режим «Не беспокоить»","Браузер, терминал и другие приложения по умолчанию",""]
+    property int page: 7
     property real reveal: 0
     NumberAnimation { id: enter; target: win; property: "reveal"; from: 0; to: 1; duration: 230; easing.type: Easing.OutCubic }
     function matches(i) {
-        return (names[i]+" "+hints[i]+" "+keys[i]).toLowerCase().includes(search.text.trim().toLowerCase())
+        const words=i===6 ? " почта музыка видео изображения фото pdf файловый менеджер текстовый редактор" : ""
+        return (names[i]+" "+hints[i]+" "+keys[i]+words).toLowerCase().includes(search.text.trim().toLowerCase())
     }
     Shortcut {
         sequence: "Escape"
@@ -34,10 +35,11 @@ PanelWindow {
     property var settingsData: ({})
     property string notice: ""
     property string ssid: ""
-    function open() { search.clear(); selectPage(6); reveal=0; visible=true; enter.restart()
+    function open() { search.clear(); selectPage(7); reveal=0; visible=true; enter.restart()
         card.forceActiveFocus(); host.refreshBrightness(); host.refreshVolume() }
     function close() { enter.stop(); visible=false; password.clear(); ssid="" }
     function selectPage(i) {
+        appList.expanded=""
         settingsData={}; page=i; notice=""; ssid=""; password.clear(); scroll.contentY=0
         if (i===4 || !worker.running) request([])
     }
@@ -49,12 +51,14 @@ PanelWindow {
             mouseWorker.running=true
             return
         }
-        if (worker.running || page>=5) return
+        if (worker.running || page===5 || page===7) return
         notice=""
         worker.section=page
         worker.joining=args[0]==="join"
         worker.stdinEnabled=worker.joining
-        worker.command=["python3",Quickshell.shellDir+"/scripts/settings.py",keys[page]].concat(args)
+        worker.command=page===6
+            ? ["python3",Quickshell.shellDir+"/scripts/default_apps.py"].concat(args)
+            : ["python3",Quickshell.shellDir+"/scripts/settings.py",keys[page]].concat(args)
         worker.running=true
     }
     property var previews: []
@@ -127,14 +131,14 @@ PanelWindow {
                     color: Theme.field; radius: 6
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: search.activeFocus ? Theme.accent : Theme.border }
                 }
-                onTextEdited: win.selectPage(6)
+                onTextEdited: win.selectPage(7)
                 onAccepted: {
-                    for (let i=0;i<6;i++) if (win.matches(i)) { win.selectPage(i); card.forceActiveFocus(); break }
+                    for (let i=0;i<7;i++) if (win.matches(i)) { win.selectPage(i); card.forceActiveFocus(); break }
                 }
             }
             Item { width: 1; height: 8 }
             Repeater {
-                model: [6,0,1,2,3,4,5]
+                model: [7,0,1,2,3,4,5,6]
                 Button {
                     id: nav
                     required property int modelData
@@ -157,13 +161,13 @@ PanelWindow {
         Rectangle { x: 234; width: 1; height: parent.height; color: Theme.border }
         Item {
             anchors.fill: parent; anchors.leftMargin: 258; anchors.margins: 24
-            SettingsLabel { text: win.page===6 && search.text.trim() ? "Результаты поиска" : win.names[win.page]; font.pixelSize: 26; font.bold: true; width: parent.width-170 }
+            SettingsLabel { text: win.page===7 && search.text.trim() ? "Результаты поиска" : win.page===6 ? "Приложения по умолчанию" : win.names[win.page]; font.pixelSize: 26; font.bold: true; width: parent.width-170 }
             SettingsLabel {
                 y: 38; width: parent.width-175; font.pixelSize: 13; color: Theme.dim
-                text: win.page===6 ? "Параметры рабочего стола и устройств" : win.hints[win.page]
+                text: win.page===7 ? "Параметры рабочего стола и устройств" : win.hints[win.page]
                 maximumLineCount: 2; elide: Text.ElideRight
             }
-            SettingsAction { enabled: win.page===4 ? !mouseWorker.running : !worker.running;  anchors.right: parent.right; visible: win.page!==6; anchors.rightMargin: 50; width: 114; text: "Обновить"; onClicked: win.selectPage(win.page) }
+            SettingsAction { enabled: win.page===4 ? !mouseWorker.running : !worker.running;  anchors.right: parent.right; visible: win.page!==7; anchors.rightMargin: 50; width: 114; text: "Обновить"; onClicked: win.selectPage(win.page) }
             SettingsAction { anchors.right: parent.right; width: 42; text: "×"; enabled: true; onClicked: win.close() }
             SettingsLabel { id: status; anchors.bottom: parent.bottom; color: Theme.dim; text: worker.running && worker.section===win.page ? "Выполняется…" : win.notice; maximumLineCount: 3; elide: Text.ElideRight }
             Flickable {
@@ -175,9 +179,9 @@ PanelWindow {
                     id: body
                     width: parent.width-14; spacing: 12
                     Grid {
-                        id: homeGrid; visible: win.page===6; width: parent.width; columns: width>=690 ? 2 : 1; spacing: 14
+                        id: homeGrid; visible: win.page===7; width: parent.width; columns: width>=690 ? 2 : 1; spacing: 14
                         Repeater {
-                            model: 6
+                            model: 7
                             Button {
                                 id: tile
                                 required property int index
@@ -205,7 +209,7 @@ PanelWindow {
                                 }
                             }
                         }
-                        SettingsLabel { visible: ![0,1,2,3,4,5].some(i=>win.matches(i)); text: "Ничего не найдено. Попробуй другой запрос."; color: Theme.dim }
+                        SettingsLabel { visible: ![0,1,2,3,4,5,6].some(i=>win.matches(i)); text: "Ничего не найдено. Попробуй другой запрос."; color: Theme.dim }
                     }
                     Column {
                         visible: win.page===0; width: parent.width; spacing: 9
@@ -218,7 +222,7 @@ PanelWindow {
                             SettingsAction {
                                 text: "Настроить подключения, IP и DNS  ↗"
                                 enabled: true
-                                onClicked: { win.close(); Quickshell.execDetached(["kitty", "nmtui", "edit"]) }
+                                onClicked: { win.close(); Quickshell.execDetached(["python3", Quickshell.shellDir+"/scripts/default_apps.py", "launch", "network"]) }
                             }
                         }
                         SettingsSection {
@@ -410,6 +414,73 @@ PanelWindow {
                             SettingsToggle { id: accel; text: "Ускорение указателя" }
                             SettingsToggle { id: natural; text: "Естественная прокрутка" }
                             SettingsAction { enabled: win.page===4 ? !mouseWorker.running : !worker.running;  text: "Применить"; selected: true; onClicked: win.request([win.cursorThemes[themeBox.currentIndex],String(size.value),speed.value.toFixed(2),accel.checked?"adaptive":"flat",String(natural.checked),String(buttons.rightPrimary)]) }
+                        }
+                    }
+                    Column {
+                        id: appList
+                        property string expanded: ""
+                        readonly property var symbols: ({terminal:"",browser:"",files:"",editor:"",mail:"",pdf:"",images:"",video:"",audio:""})
+                        visible: win.page===6
+                        width: parent.width
+                        spacing: 8
+                        Repeater {
+                            model: win.page===6 ? win.settingsData.rows || [] : []
+                            Column {
+                                id: category
+                                required property var modelData
+                                readonly property bool opened: appList.expanded===modelData.key
+                                width: parent.width
+                                spacing: 4
+                                Button {
+                                    id: roleButton
+                                    width: parent.width
+                                    height: 62
+                                    enabled: !worker.running && category.modelData.apps.length>0
+                                    onClicked: appList.expanded=category.opened ? "" : category.modelData.key
+                                    background: Rectangle {
+                                        radius: 11
+                                        color: roleButton.hovered ? Theme.hover : Theme.raised
+                                        border.color: category.opened || roleButton.visualFocus ? Theme.accent : Qt.alpha(Theme.fg,0.07)
+                                    }
+                                    contentItem: Item {
+                                        Text {
+                                            x: 12; anchors.verticalCenter: parent.verticalCenter
+                                            font.family: Theme.font; font.pixelSize: 21; color: Theme.accent
+                                            text: appList.symbols[category.modelData.key]
+                                        }
+                                        Text {
+                                            x: 52; width: parent.width*0.49-52; anchors.verticalCenter: parent.verticalCenter
+                                            text: category.modelData.title; color: Theme.fg
+                                            font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            anchors.right: parent.right; anchors.rightMargin: 40
+                                            width: parent.width*0.5-40; anchors.verticalCenter: parent.verticalCenter
+                                            text: category.modelData.name || (category.modelData.apps.length ? "Выбрать" : "Нет подходящих программ")
+                                            textFormat: Text.PlainText; color: category.opened ? Theme.accent : Theme.dim
+                                            font.pixelSize: 14; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                                            text: category.opened ? "⌃" : "⌄"; color: Theme.accent
+                                            visible: roleButton.enabled; font.pixelSize: 18
+                                        }
+                                    }
+                                }
+                                Repeater {
+                                    model: category.opened ? category.modelData.apps : []
+                                    SettingsAction {
+                                        required property var modelData
+                                        selected: category.modelData.active===modelData.id
+                                        text: (selected ? "✓   " : "     ")+modelData.name
+                                        enabled: !worker.running
+                                        onClicked: {
+                                            appList.expanded=""
+                                            win.request([category.modelData.key,modelData.id])
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     Column {

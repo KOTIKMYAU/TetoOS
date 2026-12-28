@@ -1,3 +1,7 @@
+local function defaultApp(role)
+    return 'python3 "$HOME/.config/quickshell/scripts/default_apps.py" launch ' .. role
+end
+
 local scheme = require("scheme.current")
 local outline = scheme.outline or "808080"
 local grey = math.floor((tonumber(outline:sub(1, 2), 16) or 128) * 0.2126
@@ -10,10 +14,10 @@ return {
     ------------------
 
     -- Apps
-    terminal                   = "kitty",
-    browser                    = "firefox",
-    editor                     = "xdg-open",
-    fileExplorer               = 'xdg-open "$HOME"',
+    terminal                   = defaultApp("terminal"),
+    browser                    = defaultApp("browser"),
+    editor                     = defaultApp("editor"),
+    fileExplorer               = defaultApp("files"),
     audioSettings              = "pavucontrol",
 
     -- Touchpad

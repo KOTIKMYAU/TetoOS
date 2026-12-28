@@ -53,3 +53,4 @@ hyprpicker
 gtk3
 python-gobject
 python-cairo
+nano
