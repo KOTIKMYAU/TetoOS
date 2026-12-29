@@ -20,6 +20,10 @@ window#waybar { background: transparent; color: @bar_text; }
 #custom-launcher { color: @bar_accent; padding-right: 12px; }
 #custom-session { color: @bar_accent; }
 #network, #memory { color: @bar_secondary; }
+#battery { padding: 0 7px; color: @bar_secondary; }
+#battery.charging, #battery.full { color: @bar_accent; }
+#battery.discharging.warning { color: @bar_danger; }
+#battery.discharging.critical { background: @bar_danger; color: @bar_base; }
 #clock.date, #cpu { color: @bar_accent; }
 #window { padding: 0 12px 0 7px; }
 #pulseaudio, #memory, #cpu { padding: 0 9px; }

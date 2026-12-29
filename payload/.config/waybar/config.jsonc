@@ -30,6 +30,7 @@
         "custom/divider#stats",
         "cpu",
         "memory",
+        "battery",
         "custom/clipboard",
         "group/tools",
         "custom/control-center",
@@ -137,6 +138,21 @@
         "format": "",
         "tooltip": false,
         "on-click": "qs ipc call shell panelToggle clipboard"
+    },
+    "battery": {
+        "interval": 30,
+        "states": { "warning": 20, "critical": 10 },
+        "format": "{icon} {capacity}%",
+        "format-icons": {
+            "default": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+            "charging": ["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"]
+        },
+        "format-time": "{H} ч {M} мин",
+        "tooltip-format": "Батарея · {capacity}%",
+        "tooltip-format-charging": "Зарядка · {capacity}%\n{time}",
+        "tooltip-format-discharging": "От батареи · {capacity}%\n{time}",
+        "tooltip-format-plugged": "Питание от сети · {capacity}%",
+        "tooltip-format-full": "Батарея заряжена · {capacity}%"
     },
     "network": {
         "format-wifi": " ",
