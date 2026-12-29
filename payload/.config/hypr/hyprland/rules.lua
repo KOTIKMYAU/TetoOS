@@ -209,13 +209,7 @@ create_tag(xwl_popup_tag, {
     rounding = math.min(10, vars.windowRounding), -- Popups are usually small, so we want to limit the rounding
 })
 create_tag(system_monitor_tag, { workspace = "special:sysmon" })
--- Keep terminals centered and leave extra room for btop's panels.
-hl.window_rule({
-    name = "kitty-window-size",
-    match = { class = "^kitty$" },
-    float = true, center = true,
-    size = "(monitor_w*0.60) (monitor_h*0.65)",
-})
+-- Regular terminals follow the workspace layout.
 hl.window_rule({
     name = "task-manager-window-size",
     match = { class = "^kitty$", initial_title = "^Диспетчер задач$" },
