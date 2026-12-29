@@ -30,6 +30,14 @@ umask 077
 stage=$(mktemp -d "$HOME/.archdesk-stage.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 cp -R payload/. "$stage/"
+# Keep the deployed revision independent of subsequent pulls in the source tree.
+revision=$(cat REVISION)
+if [[ -e .git ]]; then
+    revision=$(git rev-parse --verify HEAD)
+fi
+if [[ ! $revision =~ ^[0-9a-f]{40}$ ]]; then revision=unknown; fi
+mkdir -p "$stage/.local/state/tetoos"
+printf '%s\n' "$revision" > "$stage/.local/state/tetoos/revision"
 python3 deploy.py prepare "$stage"
 env HOME="$stage" XDG_DATA_HOME="$stage/.local/share" XDG_CACHE_HOME="$stage/.cache" \
  bash "$stage/.local/share/infinite-canvas/plugins/rebuild.sh" || {

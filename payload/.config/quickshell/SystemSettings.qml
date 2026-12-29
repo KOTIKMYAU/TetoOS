@@ -15,15 +15,16 @@ PanelWindow {
     focusable: true
     visible: false
     color: "transparent"
-    readonly property var names: ["Сеть", "Bluetooth", "Звук", "Экран", "Мышь и курсор", "Уведомления", "Приложения", "Главная"]
-    readonly property var keys: ["net","bt","audio","screen","mouse","alerts","defaults"]
-    readonly property var icons: ["󰤨","󰂯","󰕾","󰍹","󰍽","󰂚","󰀻","󰋜"]
-    readonly property var hints: ["Wi-Fi, Ethernet и сохранённые подключения","Поиск и подключение устройств","Громкость, микрофон и микшер","Яркость, мониторы и обои","Кнопки мыши, чувствительность и прокрутка","Режим «Не беспокоить»","Браузер, терминал и другие приложения по умолчанию",""]
+    readonly property var names: ["Сеть", "Bluetooth", "Звук", "Экран", "Мышь и курсор", "Уведомления", "Приложения", "Главная", "О системе"]
+    readonly property var keys: ["net","bt","audio","screen","mouse","alerts","defaults","home","about"]
+    readonly property var icons: ["󰤨","󰂯","󰕾","󰍹","󰍽","󰂚","󰀻","󰋜","󰋼"]
+    readonly property var hints: ["Wi-Fi, Ethernet и сохранённые подключения","Поиск и подключение устройств","Громкость, микрофон и микшер","Яркость, мониторы и обои","Кнопки мыши, чувствительность и прокрутка","Режим «Не беспокоить»","Браузер, терминал и другие приложения по умолчанию","","Версия TetoOS, обновления и характеристики"]
+    readonly property var sections: [0,1,2,3,4,5,6,8]
     property int page: 7
     property real reveal: 0
     NumberAnimation { id: enter; target: win; property: "reveal"; from: 0; to: 1; duration: 230; easing.type: Easing.OutCubic }
     function matches(i) {
-        const words=i===6 ? " почта музыка видео изображения фото pdf файловый менеджер текстовый редактор" : ""
+        const words=i===6 ? " почта музыка видео изображения фото pdf файловый менеджер текстовый редактор" : i===8 ? " обновить обновление проверка процессор память ядро компьютер диск github arch linux" : ""
         return (names[i]+" "+hints[i]+" "+keys[i]+words).toLowerCase().includes(search.text.trim().toLowerCase())
     }
     Shortcut {
@@ -56,7 +57,9 @@ PanelWindow {
         worker.section=page
         worker.joining=args[0]==="join"
         worker.stdinEnabled=worker.joining
-        worker.command=page===6
+        worker.command=page===8
+            ? ["python3",Quickshell.shellDir+"/scripts/system_info.py"].concat(args)
+            : page===6
             ? ["python3",Quickshell.shellDir+"/scripts/default_apps.py"].concat(args)
             : ["python3",Quickshell.shellDir+"/scripts/settings.py",keys[page]].concat(args)
         worker.running=true
@@ -133,12 +136,12 @@ PanelWindow {
                 }
                 onTextEdited: win.selectPage(7)
                 onAccepted: {
-                    for (let i=0;i<7;i++) if (win.matches(i)) { win.selectPage(i); card.forceActiveFocus(); break }
+                    for (const i of win.sections) if (win.matches(i)) { win.selectPage(i); card.forceActiveFocus(); break }
                 }
             }
             Item { width: 1; height: 8 }
             Repeater {
-                model: [7,0,1,2,3,4,5,6]
+                model: [7].concat(win.sections)
                 Button {
                     id: nav
                     required property int modelData
@@ -167,7 +170,7 @@ PanelWindow {
                 text: win.page===7 ? "Параметры рабочего стола и устройств" : win.hints[win.page]
                 maximumLineCount: 2; elide: Text.ElideRight
             }
-            SettingsAction { enabled: win.page===4 ? !mouseWorker.running : !worker.running;  anchors.right: parent.right; visible: win.page!==7; anchors.rightMargin: 50; width: 114; text: "Обновить"; onClicked: win.selectPage(win.page) }
+            SettingsAction { enabled: win.page===4 ? !mouseWorker.running : !worker.running;  anchors.right: parent.right; visible: win.page!==7 && win.page!==8; anchors.rightMargin: 50; width: 114; text: "Обновить"; onClicked: win.selectPage(win.page) }
             SettingsAction { anchors.right: parent.right; width: 42; text: "×"; enabled: true; onClicked: win.close() }
             SettingsLabel { id: status; anchors.bottom: parent.bottom; color: Theme.dim; text: worker.running && worker.section===win.page ? "Выполняется…" : win.notice; maximumLineCount: 3; elide: Text.ElideRight }
             Flickable {
@@ -181,13 +184,13 @@ PanelWindow {
                     Grid {
                         id: homeGrid; visible: win.page===7; width: parent.width; columns: width>=690 ? 2 : 1; spacing: 14
                         Repeater {
-                            model: 7
+                            model: win.sections
                             Button {
                                 id: tile
-                                required property int index
-                                visible: win.matches(index)
+                                required property int modelData
+                                visible: win.matches(modelData)
                                 width: (homeGrid.width-(homeGrid.columns-1)*homeGrid.spacing)/homeGrid.columns; height: 110
-                                onClicked: { win.selectPage(index); card.forceActiveFocus() }
+                                onClicked: { win.selectPage(tile.modelData); card.forceActiveFocus() }
                                 background: Rectangle {
                                     radius: 15; color: tile.hovered ? Theme.hover : Theme.raised
                                     border.color: Qt.alpha(Theme.fg,0.07)
@@ -198,18 +201,75 @@ PanelWindow {
                                         x: 8; anchors.verticalCenter: parent.verticalCenter
                                         width: 44; height: 44; radius: 14
                                         color: Qt.alpha(Theme.accent,tile.hovered ? 0.22 : 0.11)
-                                        Text { anchors.centerIn: parent; font.family: Theme.font; font.pixelSize: 23; color: Theme.accent; text: win.icons[tile.index] }
+                                        Text { anchors.centerIn: parent; font.family: Theme.font; font.pixelSize: 23; color: Theme.accent; text: win.icons[tile.modelData] }
                                     }
                                     Column {
                                         x: 66; width: parent.width-100; anchors.verticalCenter: parent.verticalCenter; spacing: 4
-                                        SettingsLabel { text: win.names[tile.index]; font.weight: Font.DemiBold }
-                                        SettingsLabel { text: win.hints[tile.index]; font.pixelSize: 13; color: Theme.dim }
+                                        SettingsLabel { text: win.names[tile.modelData]; font.weight: Font.DemiBold }
+                                        SettingsLabel { text: win.hints[tile.modelData]; font.pixelSize: 13; color: Theme.dim }
                                     }
                                     Text { anchors.verticalCenter: parent.verticalCenter; anchors.right: parent.right; anchors.rightMargin: 14; text: "›"; font.pixelSize: 25; color: Theme.dim }
                                 }
                             }
                         }
-                        SettingsLabel { visible: ![0,1,2,3,4,5,6].some(i=>win.matches(i)); text: "Ничего не найдено. Попробуй другой запрос."; color: Theme.dim }
+                        SettingsLabel { visible: !win.sections.some(i=>win.matches(i)); text: "Ничего не найдено. Попробуй другой запрос."; color: Theme.dim }
+                    }
+                    Column {
+                        id: about
+                        visible: win.page===8
+                        width: parent.width
+                        spacing: 12
+                        readonly property var info: win.page===8 ? win.settingsData : ({})
+                        readonly property bool busy: worker.running && worker.section===8
+                        SettingsSection {
+                            heading: "TetoOS"
+                            glyph: "󰣇"
+                            detail: about.info.version ? (about.info.partial ? "Параметры · " : "Сборка · ")+about.info.version : ""
+                            SettingsLabel {
+                                text: about.busy ? "Получение данных…" : about.info.error || about.info.status || "Проверка обновлений TetoOS на GitHub"
+                                color: about.info.error ? Theme.red : Theme.fg
+                                font.weight: Font.DemiBold
+                            }
+                            SettingsLabel {
+                                visible: !!about.info.latest && !about.busy
+                                text: "На GitHub · "+(about.info.latest || "")+"   —   "+(about.info.title || "")
+                                color: Theme.dim
+                                font.pixelSize: 14
+                            }
+                            SettingsLabel {
+                                visible: !!about.info.checked && !about.busy
+                                text: "Проверено "+(about.info.checked || "")
+                                color: Theme.dim
+                                font.pixelSize: 13
+                            }
+                            Flow {
+                                width: parent.width; spacing: 8
+                                SettingsAction {
+                                    width: 235; selected: true
+                                    enabled: !worker.running
+                                    text: "Проверить обновления"
+                                    onClicked: win.request(["check"])
+                                }
+                                SettingsAction {
+                                    width: 206
+                                    text: "Изменения на GitHub ↗"
+                                    onClicked: Qt.openUrlExternally("https://github.com/KOTIKMYAU/TetoOS/commits/main/")
+                                }
+                            }
+                        }
+                        SettingsSection {
+                            heading: "Характеристики"
+                            glyph: "󰍹"
+                            Repeater {
+                                model: about.info.rows || []
+                                Row {
+                                    required property var modelData
+                                    width: parent.width; spacing: 12
+                                    SettingsLabel { id: specName; width: Math.min(196, parent.width*0.36); text: parent.modelData[0]; color: Theme.dim }
+                                    SettingsLabel { width: parent.width-specName.width-parent.spacing; text: parent.modelData[1]; horizontalAlignment: Text.AlignRight }
+                                }
+                            }
+                        }
                     }
                     Column {
                         visible: win.page===0; width: parent.width; spacing: 9
