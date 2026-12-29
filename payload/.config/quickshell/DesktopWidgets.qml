@@ -2,6 +2,7 @@ import "."
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 
 Item {
     id: root
@@ -9,6 +10,12 @@ Item {
     property var api
     required property var widgetPreferences
 
+    property var windowRect: []
+    Process {
+        running: root.widgets.some(w => root.onDesktop(w.key))
+        command: ["python3", "-S", Quickshell.shellDir+"/scripts/widget_space.py"]
+        stdout: SplitParser { onRead: line => root.windowRect=JSON.parse(line) }
+    }
     function onDesktop(key) {
         return widgetPreferences[key]
     }
@@ -64,6 +71,48 @@ Item {
                 property point origin
 
                 readonly property int gap: 10
+                // Fit centered windows without changing the saved desktop positions.
+                readonly property int sideSpace: {
+                    const r = root.windowRect
+                    if (r[0]!==panel.modelData.name || Math.abs(r[1]+r[2]/2-width/2)>width*.06)
+                        return 0
+                    const available = Math.min(r[1],width-r[1]-r[2])
+                    return available >= Math.min(width*.16,220) ? Math.floor(available) : 0
+                }
+                readonly property var fitted: {
+                    const result={}
+                    if (!width || !height) return result
+                    for (const right of [false,true]) {
+                        const group=slotsList.filter(s=>s && s.active && s.rightSide===right)
+                            .sort((a,b)=>a.preferredY-b.preferredY)
+                        if (!group.length) continue
+                        const total=group.reduce((n,s)=>n+s.naturalHeight,0)
+                        const maxScale=(height-82-gap*(group.length-1))/Math.max(total,1)
+                        const limit=(sideSpace || Math.max(width*.225,Math.min(width*.30,586)))-32
+                        let y=64, previous=null
+                        for (const s of group) {
+                            const k=Math.max(.1,Math.min(1,maxScale,limit/s.naturalWidth))
+                            const w=Math.ceil(s.naturalWidth*k), h=Math.ceil(s.naturalHeight*k)
+                            const anchor=s.saved ? s.saved.x : (right ? width-w-18 : 18)
+                            let x=limitX({width:w},anchor)
+                            if (right && (!s.saved || s.saved.right || Math.abs(anchor+s.naturalWidth-width)<32))
+                                x=width-w-18
+                            if (sideSpace) x=right ? Math.max(x,width-sideSpace+14) : Math.min(x,sideSpace-14-w)
+                            const stacked=previous && Math.abs(s.preferredY-previous.preferredY-previous.naturalHeight-gap)<=2
+                            const top=stacked ? y : Math.max(y,s.preferredY)
+                            previous=s
+                            result[s.info.key]={x:x,y:top,w:w,h:h,k:k}
+                            y=top+h+gap
+                        }
+                        let bottom=height-18
+                        for (const s of group.reverse()) {
+                            const r=result[s.info.key]
+                            r.y=Math.min(r.y,bottom-r.h)
+                            bottom=r.y-gap
+                        }
+                    }
+                    return result
+                }
                 readonly property int snapRange: 14
                 property int guideX: -1
                 property int guideY: -1
@@ -154,6 +203,7 @@ Item {
                             best=cost
                             pos={x:u,y:v}
                         }
+                        if (pos.x+s.width>=width-30) pos.right=true
                         next[s.info.key]=pos
                         placed.push({x:pos.x,y:pos.y,w:s.width,h:s.height})
                     }
@@ -168,8 +218,12 @@ Item {
                             place(b,bx,origin.y)
                         }
                     }
-                    for (const s of slotsList)
-                        if (s.active && s!==a && s!==b) place(s,s.x,s.y)
+                    for (const s of slotsList) {
+                        if (!s.active || s===a || s===b) continue
+                        place(s,s.x,s.y)
+                        // Temporary scaling must not overwrite the other saved anchors.
+                        if (sideSpace && s.saved) next[s.info.key]=s.saved
+                    }
                     if (!b) place(a,dragX,dragY)
                     const all=Object.assign({},layouts)
                     all[panel.modelData.name]=next
@@ -185,17 +239,17 @@ Item {
                 DesktopWidgetSlot {
                     id: media
                     board: desk; info: root.widgets[1]; shown: root.onDesktop(info.key)
-                    initialX: 18; initialY: 64+(weather.active ? weather.height+10 : 0)
+                    initialX: 18; initialY: 64+(weather.active ? 1 : 0)
                 }
                 DesktopWidgetSlot {
                     id: clockSlot
                     board: desk; info: root.widgets[2]; shown: root.onDesktop(info.key)
-                    initialX: desk.width-width-18; initialY: 64
+                    initialX: desk.width-naturalWidth-18; initialY: 64
                 }
                 DesktopWidgetSlot {
                     id: actions
                     board: desk; info: root.widgets[3]; shown: root.onDesktop(info.key)
-                    initialX: desk.width-width-18; initialY: 64+(clockSlot.active ? clockSlot.height+10 : 0)
+                    initialX: desk.width-naturalWidth-18; initialY: 64+(clockSlot.active ? 1 : 0)
                 }
             }
         }

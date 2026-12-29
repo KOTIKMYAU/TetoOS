@@ -183,11 +183,18 @@ bind_variable("kbWindowIncreaseHeight", fn.resize_active_window(0, 10), repeatin
 
 create_bind({ vars.kbMoveWindow, "SUPER + mouse:272" }, hl.dsp.window.drag(), mouse, "Windows: Drag window")
 create_bind({ vars.kbResizeWindow, "SUPER + mouse:273" }, hl.dsp.window.resize(), mouse, "Windows: Resize window")
-bind_variable("kbCenterWindow", hl.dsp.window.center())
-bind_variable("kbNormalizeWindow", function()
-    hl.dispatch(hl.dsp.window.resize(fn.resize_by_screen(55, 70)))
-    hl.dispatch(hl.dsp.window.center())
-end)
+local function center_window(mode)
+    return function()
+        local w = hl.get_active_window()
+        if w and w.floating then
+            hl.exec_cmd('python3 -S "$HOME/.config/quickshell/scripts/widget_space.py" ' .. mode)
+        else
+            hl.dispatch(hl.dsp.window.center())
+        end
+    end
+end
+bind_variable("kbCenterWindow", center_window("center"))
+bind_variable("kbNormalizeWindow", center_window("normalize"))
 bind_variable("kbWindowPip", function()
     local a = hl.get_active_window()
     if a then
