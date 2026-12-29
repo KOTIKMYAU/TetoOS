@@ -55,10 +55,12 @@ PanelWindow {
         if (worker.running || page===5 || page===7) return
         notice=""
         worker.section=page
+        worker.installing=page===8 && args[0]==="install"
         worker.joining=args[0]==="join"
         worker.stdinEnabled=worker.joining
         worker.command=page===8
-            ? ["python3",Quickshell.shellDir+"/scripts/system_info.py"].concat(args)
+            ? (worker.installing ? ["systemd-run","--user","--quiet","--collect","--wait","--pipe"] : [])
+                .concat(["/usr/bin/python3","-B",Quickshell.shellDir+"/scripts/system_info.py"],args)
             : page===6
             ? ["python3",Quickshell.shellDir+"/scripts/default_apps.py"].concat(args)
             : ["python3",Quickshell.shellDir+"/scripts/settings.py",keys[page]].concat(args)
@@ -96,6 +98,7 @@ PanelWindow {
         id: worker
         property int section
         property bool joining
+        property bool installing
         onStarted: if (joining) { write(password.text+"\n"); stdinEnabled=false; password.clear() }
         stdout: StdioCollector {
             onStreamFinished: {
@@ -226,7 +229,7 @@ PanelWindow {
                             glyph: "󰣇"
                             detail: about.info.version ? (about.info.partial ? "Параметры · " : "Сборка · ")+about.info.version : ""
                             SettingsLabel {
-                                text: about.busy ? "Получение данных…" : about.info.error || about.info.status || "Проверка обновлений TetoOS на GitHub"
+                                text: about.busy ? (worker.installing ? "Установка обновления…" : "Получение данных…") : about.info.error || about.info.status || "Проверка обновлений TetoOS на GitHub"
                                 color: about.info.error ? Theme.red : Theme.fg
                                 font.weight: Font.DemiBold
                             }
@@ -242,10 +245,36 @@ PanelWindow {
                                 color: Theme.dim
                                 font.pixelSize: 13
                             }
+                            SettingsLabel {
+                                visible: !!about.info.backup && !about.busy
+                                text: "Резервная копия · "+(about.info.backup || "")
+                                color: Theme.dim
+                                font.pixelSize: 13
+                            }
+                            SettingsLabel {
+                                visible: !!about.info.target && !about.busy
+                                text: "Перед установкой будет создана резервная копия. Параметры могут закрыться при перезагрузке панели."
+                                color: Theme.dim
+                                font.pixelSize: 14
+                            }
+                            SettingsLabel {
+                                visible: !!about.info.target && !about.busy
+                                text: (about.info.files || []).join("\n")
+                                wrapMode: Text.WrapAnywhere
+                                font.pixelSize: 13
+                            }
                             Flow {
                                 width: parent.width; spacing: 8
                                 SettingsAction {
-                                    width: 235; selected: true
+                                    objectName: "installTetoUpdate"
+                                    visible: !!about.info.target && !about.busy
+                                    enabled: !worker.running
+                                    width: 242; selected: true
+                                    text: "Установить обновление"
+                                    onClicked: win.request(["install",about.info.target])
+                                }
+                                SettingsAction {
+                                    width: 235; selected: !about.info.target
                                     enabled: !worker.running
                                     text: "Проверить обновления"
                                     onClicked: win.request(["check"])

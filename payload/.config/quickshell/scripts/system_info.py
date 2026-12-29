@@ -1,16 +1,14 @@
-"""Local system details and an on-demand, read-only TetoOS update check."""
+"""Local system details and on-demand TetoOS updates."""
 import json
 import platform
 import re
 import shutil
 import sys
-import urllib.error
-import urllib.request
+import subprocess
 from datetime import datetime
 from pathlib import Path
 
-API = "https://api.github.com/repos/KOTIKMYAU/TetoOS/commits/main"
-STATE = Path.home() / ".local/state/tetoos"
+from teto_update import STATE, UpdateError, update
 
 
 def read(path):
@@ -40,41 +38,25 @@ def details():
     ]
 
 
-def check(local, partial=False):
-    request = urllib.request.Request(API, headers={"User-Agent": "TetoOS-Settings",
-                                                  "Cache-Control": "no-cache"})
-    try:
-        with urllib.request.urlopen(request, timeout=8) as response:
-            result = json.load(response)
-        latest = result["sha"]
-        if not re.fullmatch("[0-9a-f]{40}", latest):
-            raise ValueError()
-        title = result["commit"]["message"].splitlines()[0][:150]
-    except urllib.error.HTTPError as error:
-        if error.code in (403, 429):
-            return {"error": "GitHub временно ограничил запросы. Попробуй позже."}
-        return {"error": f"GitHub вернул ошибку {error.code}. Попробуй позже."}
-    except OSError:
-        return {"error": "Нет связи с GitHub. Проверь подключение и повтори попытку."}
-    except (ValueError, KeyError, TypeError, IndexError):
-        return {"error": "Не удалось прочитать ответ GitHub."}
-    if not local:
-        status = "Версия установки неизвестна"
-    elif partial:
-        status = ("Параметры из последней сборки" if latest == local else
-                  "На GitHub другая сборка TetoOS")
-    else:
-        status = ("Установлена последняя версия" if latest == local else
-                  "Доступно обновление TetoOS")
-    return {"status": status, "latest": latest[:8], "title": title,
-            "checked": datetime.now().strftime("%d.%m.%Y в %H:%M")}
+def main(args):
+    marker = "revision" if revision("revision") else "settings-revision"
+    data = {"rows": details()}
+    if args == ["check"] or (len(args) == 2 and args[0] == "install"):
+        try:
+            data.update(update(marker, args[1] if len(args) == 2 else None))
+            data["checked"] = datetime.now().strftime("%d.%m.%Y в %H:%M")
+        except UpdateError as error:
+            data["error"] = str(error)
+        except (subprocess.SubprocessError, OSError, ValueError):
+            data["error"] = "Не удалось обновить TetoOS. Проверь доступ к GitHub и свободное место."
+    local = revision(marker)
+    if not args and local:
+        last = read(STATE / "last-update").splitlines()
+        if len(last)==2 and last[0]==local and Path(last[1]).is_dir():
+            data["backup"] = last[1]
+    data.update(version=local[:8] or "Не определена", partial=bool(local and marker=="settings-revision"))
+    return data
 
 
 if __name__ == "__main__":
-    installed = revision("revision")
-    local = installed or revision("settings-revision")
-    partial = bool(local and not installed)
-    data = {"rows": details(), "version": local[:8] or "Не определена", "partial": partial}
-    if sys.argv[1:] == ["check"]:
-        data.update(check(local, partial))
-    print(json.dumps({"data": data}))
+    print(json.dumps({"data": main(sys.argv[1:])}))
