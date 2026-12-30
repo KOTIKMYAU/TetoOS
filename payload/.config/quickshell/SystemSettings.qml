@@ -15,16 +15,16 @@ PanelWindow {
     focusable: true
     visible: false
     color: "transparent"
-    readonly property var names: ["Сеть", "Bluetooth", "Звук", "Экран", "Мышь и курсор", "Уведомления", "Приложения", "Главная", "О системе"]
-    readonly property var keys: ["net","bt","audio","screen","mouse","alerts","defaults","home","about"]
-    readonly property var icons: ["󰤨","󰂯","󰕾","󰍹","󰍽","󰂚","󰀻","󰋜","󰋼"]
-    readonly property var hints: ["Wi-Fi, Ethernet и сохранённые подключения","Поиск и подключение устройств","Громкость, микрофон и микшер","Яркость, мониторы и обои","Кнопки мыши, чувствительность и прокрутка","Режим «Не беспокоить»","Браузер, терминал и другие приложения по умолчанию","","Версия TetoOS, обновления и характеристики"]
-    readonly property var sections: [0,1,2,3,4,5,6,8]
+    readonly property var names: ["Сеть", "Bluetooth", "Звук", "Экран", "Мышь и курсор", "Уведомления", "Приложения", "Главная", "О системе", "Оформление", "AppImage"]
+    readonly property var keys: ["net","bt","audio","screen","mouse","alerts","defaults","home","about","theme","appimage"]
+    readonly property var icons: ["󰤨","󰂯","󰕾","󰍹","󰍽","󰂚","󰀻","󰋜","󰋼","󰏘","󰏗"]
+    readonly property var hints: ["Wi-Fi, Ethernet и сохранённые подключения","Поиск и подключение устройств","Громкость, микрофон и микшер","Яркость, мониторы и обои","Кнопки мыши, чувствительность и прокрутка","Режим «Не беспокоить»","Браузер, терминал и другие приложения по умолчанию","","Версия TetoOS, обновления и характеристики","Цвет темы, палитра и подбор по обоям","Добавление приложений в поиск и удаление ярлыков"]
+    readonly property var sections: [0,1,2,3,9,4,5,6,10,8]
     property int page: 7
     property real reveal: 0
     NumberAnimation { id: enter; target: win; property: "reveal"; from: 0; to: 1; duration: 230; easing.type: Easing.OutCubic }
     function matches(i) {
-        const words=i===6 ? " почта музыка видео изображения фото pdf файловый менеджер текстовый редактор" : i===8 ? " обновить обновление проверка процессор память ядро компьютер диск github arch linux" : ""
+        const words=i===10 ? " добавить ярлык файл аппимедж" : i===9 ? " цвета акцент тема hex персонализация" : i===6 ? " почта музыка видео изображения фото pdf файловый менеджер текстовый редактор" : i===8 ? " обновить обновление проверка процессор память ядро компьютер диск github arch linux" : ""
         return (names[i]+" "+hints[i]+" "+keys[i]+words).toLowerCase().includes(search.text.trim().toLowerCase())
     }
     Shortcut {
@@ -52,7 +52,7 @@ PanelWindow {
             mouseWorker.running=true
             return
         }
-        if (worker.running || page===5 || page===7) return
+        if (worker.running || page===5 || page===7 || page===9 || page===10) return
         notice=""
         worker.section=page
         worker.installing=page===8 && args[0]==="install"
@@ -148,7 +148,7 @@ PanelWindow {
                 Button {
                     id: nav
                     required property int modelData
-                    width: parent.width; height: 42
+                    width: parent.width; height: Math.min(42, Math.max(26, Math.floor((card.height-154)/11)-5))
                     onClicked: { search.clear(); win.selectPage(modelData) }
                     background: Rectangle {
                         radius: 7
@@ -173,7 +173,7 @@ PanelWindow {
                 text: win.page===7 ? "Параметры рабочего стола и устройств" : win.hints[win.page]
                 maximumLineCount: 2; elide: Text.ElideRight
             }
-            SettingsAction { enabled: win.page===4 ? !mouseWorker.running : !worker.running;  anchors.right: parent.right; visible: win.page!==7 && win.page!==8; anchors.rightMargin: 50; width: 114; text: "Обновить"; onClicked: win.selectPage(win.page) }
+            SettingsAction { enabled: win.page===4 ? !mouseWorker.running : !worker.running;  anchors.right: parent.right; visible: win.page!==7 && win.page!==8 && win.page!==9 && win.page!==10; anchors.rightMargin: 50; width: 114; text: "Обновить"; onClicked: win.selectPage(win.page) }
             SettingsAction { anchors.right: parent.right; width: 42; text: "×"; enabled: true; onClicked: win.close() }
             SettingsLabel { id: status; anchors.bottom: parent.bottom; color: Theme.dim; text: worker.running && worker.section===win.page ? "Выполняется…" : win.notice; maximumLineCount: 3; elide: Text.ElideRight }
             Flickable {
@@ -217,6 +217,8 @@ PanelWindow {
                         }
                         SettingsLabel { visible: !win.sections.some(i=>win.matches(i)); text: "Ничего не найдено. Попробуй другой запрос."; color: Theme.dim }
                     }
+                    AppImageSettings { visible: win.visible && win.page===10; width: parent.width }
+                    ThemeSettings { visible: win.page===9; width: parent.width }
                     Column {
                         id: about
                         visible: win.page===8

@@ -4,6 +4,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: win
+    signal addAppImage()
 
     WlrLayershell.namespace: "quickshell-panel"
 
@@ -148,6 +149,18 @@ PanelWindow {
                     color: Theme.fg
                 }
 
+                Rectangle {
+                    anchors { right: parent.right; rightMargin: 36; verticalCenter: parent.verticalCenter }
+                    width: 112; height: 22; radius: Theme.corner
+                    color: addButton.containsMouse ? Theme.selected : Theme.raised
+                    border.color: Theme.bevel
+                    Text { anchors.centerIn: parent; text: "+ AppImage"; color: Theme.accent; font.family: Theme.font; font.pixelSize: 13; font.bold: true }
+                    MouseArea {
+                        id: addButton
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: win.addAppImage()
+                    }
+                }
                 Rectangle {
                     anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter }
                     width: 25

@@ -311,7 +311,10 @@ ShellRoot {
         dnd: root.dnd
     }
 
-    Launcher { id: launcher }
+    Launcher {
+        id: launcher
+        onAddAppImage: { root.panelToggle("settings"); settingsPanel.selectPage(10) }
+    }
 
     Core.Settings {
         id: widgetSettings

@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import QtCore as Core
 import Quickshell
 import Quickshell.Io
 
@@ -39,10 +40,35 @@ Singleton {
         return palette?.[role]?.dark?.color ?? fallback
     }
 
+    Core.Settings {
+        id: preferences
+        location: "file://" + Quickshell.env("HOME") + "/.local/state/quickshell/theme.ini"
+        property string fixedColor: ""
+        property string overrides: "{}"
+    }
+    readonly property string globalColor: preferences.fixedColor
+    readonly property var customColors: {
+        try { return JSON.parse(preferences.overrides) || {} }
+        catch (error) { return {} }
+    }
+    readonly property string manualColor: globalColor || customColors[wallpaperPath] || ""
+    function setColor(hex, localOnly) {
+        if (hex && !/^#[0-9a-f]{6}$/.test(hex)) return
+        const colors = Object.assign({},customColors)
+        if (!hex) delete colors[wallpaperPath]
+        else if (localOnly) colors[wallpaperPath] = hex
+        preferences.overrides = JSON.stringify(colors)
+        preferences.fixedColor = localOnly ? "" : hex
+        preferences.sync()
+    }
+    onManualColorChanged: refreshTimer.restart()
+    Timer { id: refreshTimer; interval: 60; onTriggered: theme.refreshPalette() }
+
     function refreshPalette() {
-        if (wallpaperPath === "" || generator.running)
+        if ((!manualColor && !wallpaperPath) || generator.running)
             return
         generator.sourcePath = wallpaperPath
+        generator.seed = manualColor
         generator.running = true
     }
 
@@ -130,11 +156,13 @@ Singleton {
     Process {
         id: generator
         property string sourcePath
-        command: ["matugen", "--dry-run", "--mode", "dark", "--prefer", "saturation",
+        property string seed
+        command: seed ? ["matugen", "--dry-run", "--mode", "dark", "--json", "hex", "color", "hex", seed]
+                      : ["matugen", "--dry-run", "--mode", "dark", "--prefer", "saturation",
                   "--fallback-color", "#ffa2cd", "--json", "hex", "image", sourcePath]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (generator.sourcePath !== theme.wallpaperPath || text.trim() === "")
+                if (generator.seed !== theme.manualColor || generator.sourcePath !== theme.wallpaperPath || text.trim() === "")
                     return
                 try {
                     const colors = JSON.parse(text).colors
@@ -149,7 +177,7 @@ Singleton {
             }
         }
         onExited: {
-            if (sourcePath !== theme.wallpaperPath)
+            if (seed !== theme.manualColor || sourcePath !== theme.wallpaperPath)
                 Qt.callLater(theme.refreshPalette)
         }
     }
