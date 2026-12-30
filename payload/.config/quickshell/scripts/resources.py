@@ -1,4 +1,4 @@
-import os
+import os, sys
 import json, time, shutil
 import psutil as ps
 
@@ -11,7 +11,7 @@ def traffic():
         links = None
     return {k:v for k,v in ports.items() if k.startswith(('en','eth','wl','ww','usb')) and (links is None or k in links and links[k].isup)}
 
-def sample():
+def sample(widgets=False):
     previous = traffic()
     start = time.monotonic()
     ps.cpu_percent()
@@ -22,6 +22,12 @@ def sample():
         elapsed = max(.01, now-start)
         def rate(key):
             return sum(max(0,getattr(current[k],key)-getattr(previous[k],key)) for k in current.keys() & previous.keys())/elapsed
+        if widgets:
+            yield dict(cpu=ps.cpu_percent(), cores=ps.cpu_count(), ram=ram.total-ram.available,
+                       total=ram.total, available=ram.available, disk=disk.used, diskTotal=disk.total,
+                       free=disk.free, down=rate('bytes_recv'), up=rate('bytes_sent'), links=list(current))
+            previous,start=current,now
+            continue
         rows=[]
         for p in ps.process_iter():
             try:
@@ -42,8 +48,9 @@ def sample():
 
 if __name__=='__main__':
     try:
-        for i,data in enumerate(sample()):
+        widgets = "--widgets" in sys.argv
+        for i,data in enumerate(sample(widgets)):
             if i: print(json.dumps(data),flush=True)
-            time.sleep(.25 if not i else 1)
+            time.sleep(.25 if not i else (2 if widgets else 1))
     except BrokenPipeError:
         pass

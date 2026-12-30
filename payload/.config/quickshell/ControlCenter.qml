@@ -13,6 +13,7 @@ PanelWindow {
 
     property var api
     property var notif
+    required property var widgetCatalog
     required property var widgetPreferences
     property var wifiOn: true
     property var btPresent: false
@@ -264,12 +265,7 @@ PanelWindow {
                 spacing: 8
 
                 Repeater {
-                    model: [
-                        { key: "weather", title: "Погода", icon: "\uf0c2" },
-                        { key: "media", title: "Плеер", icon: "\uf001" },
-                        { key: "clock", title: "Часы и дата", icon: "\uf017" },
-                        { key: "quickActions", title: "Быстрые действия", icon: "\uf1de" }
-                    ]
+                    model: win.widgetCatalog
 
                     DesktopToggleTile {
                         required property var modelData
@@ -277,7 +273,7 @@ PanelWindow {
                         width: (widgetGrid.width - widgetGrid.spacing) / 2
                         height: 50
                         icon: modelData.icon
-                        title: modelData.title
+                        title: modelData.key === "memory" ? "Память" : modelData.title
                         active: win.widgetPreferences[modelData.key]
                         subtitle: active ? "На рабочем столе" : "Скрыт"
                         onActivated: {

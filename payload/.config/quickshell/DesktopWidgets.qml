@@ -10,6 +10,23 @@ Item {
     property var api
     required property var widgetPreferences
 
+    property var stats: ({})
+    Process {
+        running: root.widgets.some(w => w.metric && root.onDesktop(w.key))
+        command: ["/usr/bin/python3", Quickshell.shellDir+"/scripts/resources.py", "--widgets"]
+        stdout: SplitParser {
+            onRead: line => {
+                const sample = JSON.parse(line)
+                const history = (root.stats.history || Array(41).fill([0,0,0])).slice(1)
+                history.push([sample.cpu,sample.down,sample.up])
+                sample.history = history
+                sample.peak = Math.max(1,...history.map(p => p[1]+p[2]))
+                root.stats = sample
+            }
+        }
+        onExited: root.stats = ({})
+    }
+
     property var tiledMargins: ({})
     Process {
         running: root.widgets.some(w => root.onDesktop(w.key))
@@ -31,11 +48,19 @@ Item {
         DesktopClockToggles { api: root.api; showClock: false }
     }
 
+    Component { id: memoryCard; DesktopMetricCard { kind: "memory"; stats: root.stats; api: root.api } }
+    Component { id: cpuCard; DesktopMetricCard { kind: "cpu"; stats: root.stats; api: root.api } }
+    Component { id: storageCard; DesktopMetricCard { kind: "storage"; stats: root.stats; api: root.api } }
+    Component { id: trafficCard; DesktopMetricCard { kind: "traffic"; stats: root.stats; api: root.api } }
     readonly property var widgets: [
         { key: "weather", title: "Погода", icon: "\uf0c2", body: weatherCard },
         { key: "media", title: "Плеер", icon: "\uf001", body: mediaCard },
         { key: "clock", title: "Часы и дата", icon: "\uf017", body: clockCard },
-        { key: "quickActions", title: "Быстрые действия", icon: "\uf1de", body: actionsCard }
+        { key: "quickActions", title: "Быстрые действия", icon: "\uf1de", body: actionsCard },
+        { key: "memory", title: "Оперативная память", icon: "\uf538", body: memoryCard, metric: true },
+        { key: "cpu", title: "Процессор", icon: "\uf2db", body: cpuCard, metric: true },
+        { key: "storage", title: "Диск", icon: "\uf0a0", body: storageCard, metric: true },
+        { key: "traffic", title: "Сеть", icon: "\uf0ec", body: trafficCard, metric: true }
     ]
 
     Variants {
@@ -55,12 +80,16 @@ Item {
                 Region { item: media }
                 Region { item: clockSlot }
                 Region { item: actions }
+                Region { item: trafficSlot }
+                Region { item: storageSlot }
+                Region { item: cpuSlot }
+                Region { item: memorySlot }
             }
 
             Item {
                 id: desk
                 anchors.fill: parent
-                readonly property var slotsList: [weather, media, clockSlot, actions]
+                readonly property var slotsList: [weather, media, clockSlot, actions, trafficSlot, storageSlot, cpuSlot, memorySlot]
                 readonly property var layouts: JSON.parse(root.widgetPreferences.widgetLayout || "{}")
                 readonly property var positions: layouts[panel.modelData.name] || ({})
                 property var moving: null
@@ -88,7 +117,7 @@ Item {
                             .sort((a,b)=>a.preferredY-b.preferredY)
                         if (!group.length) continue
                         const total=group.reduce((n,s)=>n+s.naturalHeight,0)
-                        const maxScale=(height-82-gap*(group.length-1))/Math.max(total,1)
+                        const maxScale=(height-82-gap*(group.length-1)-group.length+1)/Math.max(total,1)
                         const sideSpace=spaceFor(right)
                         const limit=Math.max(1,sideSpace-32)
                         let y=64, previous=null
@@ -252,6 +281,26 @@ Item {
                     id: actions
                     board: desk; info: root.widgets[3]; shown: root.onDesktop(info.key)
                     initialX: desk.width-naturalWidth-18; initialY: 64+(clockSlot.active ? 1 : 0)
+                }
+                DesktopWidgetSlot {
+                    id: memorySlot
+                    board: desk; info: root.widgets[4]; shown: root.onDesktop(info.key)
+                    initialX: desk.width-naturalWidth-18; initialY: 66
+                }
+                DesktopWidgetSlot {
+                    id: cpuSlot
+                    board: desk; info: root.widgets[5]; shown: root.onDesktop(info.key)
+                    initialX: desk.width-naturalWidth-18; initialY: 67
+                }
+                DesktopWidgetSlot {
+                    id: storageSlot
+                    board: desk; info: root.widgets[6]; shown: root.onDesktop(info.key)
+                    initialX: desk.width-naturalWidth-18; initialY: 68
+                }
+                DesktopWidgetSlot {
+                    id: trafficSlot
+                    board: desk; info: root.widgets[7]; shown: root.onDesktop(info.key)
+                    initialX: desk.width-naturalWidth-18; initialY: 69
                 }
             }
         }

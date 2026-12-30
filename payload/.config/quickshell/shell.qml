@@ -321,6 +321,10 @@ ShellRoot {
         property bool media: true
         property bool clock: true
         property bool quickActions: true
+        property bool memory: true
+        property bool cpu: false
+        property bool storage: false
+        property bool traffic: false
     }
 
     ControlCenter {
@@ -328,6 +332,7 @@ ShellRoot {
         onDeviceSettings: section => { root.panelToggle("settings"); settingsPanel.selectPage(section) }
         api: root
         notif: notif
+        widgetCatalog: desktopWidgets.widgets
         widgetPreferences: widgetSettings
     }
 
